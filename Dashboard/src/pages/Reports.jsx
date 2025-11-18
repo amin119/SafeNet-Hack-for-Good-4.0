@@ -1,6 +1,8 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import SimpleTable from '../components/SimpleTable'
+import PageHeader from '../components/PageHeader'
+import useDocumentTitle from '../hooks/useDocumentTitle'
 
 const sampleRows = [
   { client: 'John Doe', policy: 'POL987654', risk: 'High Risk', hasAccident: true },
@@ -11,10 +13,7 @@ const sampleRows = [
 
 export default function Reports() {
   const navigate = useNavigate()
-
-  useEffect(() => {
-    document.title = 'DriverShield - Reports Overview'
-  }, [])
+  useDocumentTitle('DriverShield - Reports Overview')
 
   const columns = [
     { header: 'Client', key: 'client', render: (r) => (
@@ -50,21 +49,17 @@ export default function Reports() {
 
   return (
     <div>
-      <div className="flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <p className="text-gray-900 dark:text-white text-2xl sm:text-3xl font-bold leading-tight tracking-[-0.03em]">Reports Overview</p>
-          <p className="text-gray-500 dark:text-gray-400">Manage and view all client reports.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button className="flex h-10 shrink-0 items-center justify-center gap-x-2 rounded-lg border border-gray-300 dark:border-gray-600 px-4 bg-white dark:bg-navy hover:bg-gray-50 dark:hover:bg-white/5">
-            <span className="material-symbols-outlined text-base">filter_list</span>
-            <p className="text-sm font-medium leading-normal">Filter</p>
-          </button>
-          <button className="flex h-10 shrink-0 items-center justify-center gap-x-2 rounded-lg border border-gray-300 dark:border-gray-600 px-4 bg-white dark:bg-navy hover:bg-gray-50 dark:hover:bg-white/5">
-            <span className="material-symbols-outlined text-base">swap_vert</span>
-            <p className="text-sm font-medium leading-normal">Sort</p>
-          </button>
-        </div>
+      <PageHeader title={'Reports Overview'} subtitle={'Manage and view all client reports.'} />
+
+      <div className="flex items-center gap-2 mt-6">
+        <button className="flex h-10 shrink-0 items-center justify-center gap-x-2 rounded-lg border border-gray-300 dark:border-gray-600 px-4 bg-white dark:bg-navy hover:bg-gray-50 dark:hover:bg-white/5">
+          <span className="material-symbols-outlined text-base">filter_list</span>
+          <p className="text-sm font-medium leading-normal">Filter</p>
+        </button>
+        <button className="flex h-10 shrink-0 items-center justify-center gap-x-2 rounded-lg border border-gray-300 dark:border-gray-600 px-4 bg-white dark:bg-navy hover:bg-gray-50 dark:hover:bg-white/5">
+          <span className="material-symbols-outlined text-base">swap_vert</span>
+          <p className="text-sm font-medium leading-normal">Sort</p>
+        </button>
       </div>
 
       <div className="rounded-xl bg-white dark:bg-[#0A2A4E] border border-gray-200 dark:border-gray-700 overflow-hidden mt-6">

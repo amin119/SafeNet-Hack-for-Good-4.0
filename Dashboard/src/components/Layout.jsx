@@ -1,8 +1,10 @@
 import React from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 export default function Layout({ children }) {
   const navigate = useNavigate()
+  const auth = useAuth()
 
   return (
     <div className="flex h-screen w-full">
@@ -33,10 +35,17 @@ export default function Layout({ children }) {
             </NavLink>
           </div>
           <div className="flex items-center gap-3 p-2">
-            <div className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" style={{backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuC5sZaL-lCTlfnr45WHgTSJGTl4T4ZsjRBPEBb8y7AETDq1io1Umf1Sk1kY1ga9undwNA1ClYCpLeeufyLzZtxSUALcG8ZxkzWR6HwmcikBWue2fdk4tDyV1Sf_G0SjA0eNea2E9E_8kI60GZ9BsZsjJUGBhKSS4WX3qbYaQ1aKzdR2x9TBrBWdm2bLlhFtvftEaZWcgYXMSo9fkNQxtybuMcB-QMz9-V5Ms0RoRPU90eLWZLenfD03b53glxC6KsoV6nd-AlgAArpZ")'}}></div>
+            <div className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" style={{backgroundImage: `url("https://via.placeholder.com/96")`}}></div>
             <div className="flex flex-col">
-              <h1 className="text-gray-900 dark:text-white text-base font-medium leading-normal">Admin User</h1>
-              <p className="text-gray-500 dark:text-gray-400 text-sm font-normal leading-normal">admin@insurance.co</p>
+              <h1 className="text-gray-900 dark:text-white text-base font-medium leading-normal">{auth?.user?.name || 'Guest'}</h1>
+              <p className="text-gray-500 dark:text-gray-400 text-sm font-normal leading-normal">{auth?.user?.email || '—'}</p>
+            </div>
+            <div className="ml-auto">
+              {auth?.user ? (
+                <button onClick={() => { auth.logout(); navigate('/login') }} className="text-sm text-alert-red">Sign out</button>
+              ) : (
+                <button onClick={() => navigate('/login')} className="text-sm text-primary">Sign in</button>
+              )}
             </div>
           </div>
         </div>

@@ -1,25 +1,33 @@
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import ErrorBoundary from './components/ErrorBoundary'
 import Dashboard from './pages/Dashboard'
 import Drivers from './pages/Drivers'
 import Reports from './pages/Reports'
 import AccidentReport from './pages/AccidentReport'
 import MonthlyReport from './pages/MonthlyReport'
 import Settings from './pages/Settings'
+import Login from './pages/Login'
+import RequireAuth from './components/RequireAuth'
+import { AuthProvider } from './context/AuthContext'
 
 export default function App() {
   return (
-    <Layout>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/drivers" element={<Drivers />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/reports/accident" element={<AccidentReport />} />
-        <Route path="/reports/monthly" element={<MonthlyReport />} />
-        <Route path="/settings" element={<Settings />} />
-      </Routes>
-    </Layout>
+    <AuthProvider>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+          <Route path="/dashboard" element={<RequireAuth><Layout><Dashboard /></Layout></RequireAuth>} />
+          <Route path="/drivers" element={<RequireAuth><Layout><Drivers /></Layout></RequireAuth>} />
+          <Route path="/reports" element={<RequireAuth><Layout><Reports /></Layout></RequireAuth>} />
+          <Route path="/reports/accident" element={<RequireAuth><Layout><AccidentReport /></Layout></RequireAuth>} />
+          <Route path="/reports/monthly" element={<RequireAuth><Layout><MonthlyReport /></Layout></RequireAuth>} />
+          <Route path="/settings" element={<RequireAuth><Layout><Settings /></Layout></RequireAuth>} />
+        </Routes>
+      </ErrorBoundary>
+    </AuthProvider>
   )
 }

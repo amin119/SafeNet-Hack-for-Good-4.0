@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import Card from '../components/Card'
 import FormField from '../components/FormField'
+import PageHeader from '../components/PageHeader'
+import ToggleRow from '../components/ToggleRow'
+import useDocumentTitle from '../hooks/useDocumentTitle'
 
 export default function Settings() {
-  useEffect(() => {
-    document.title = 'DriverShield - Settings'
-  }, [])
+  useDocumentTitle('DriverShield - Settings')
 
   const [fullName, setFullName] = useState('Admin User')
   const [email, setEmail] = useState('admin@insurance.co')
@@ -14,8 +15,7 @@ export default function Settings() {
 
   return (
     <div>
-      <h1 className="text-gray-900 dark:text-white text-2xl font-bold leading-tight tracking-[-0.03em]">Settings</h1>
-      <div className="mt-4 text-sm text-gray-600">Update profile, theme, language and notification preferences.</div>
+      <PageHeader title={'Settings'} subtitle={'Update profile, theme, language and notification preferences.'} />
 
       <div className="p-6 space-y-8 mt-6">
         <Card title="Admin Profile">
@@ -83,36 +83,9 @@ export default function Settings() {
 
         <Card title="Notification Preferences">
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-800 dark:text-gray-200">High-Risk Driver Alerts</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Get notified for severe driving incidents.</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input checked={alertsOn} onChange={(e) => setAlertsOn(e.target.checked)} className="sr-only peer" type="checkbox" />
-                <div className="w-11 h-6 bg-gray-200 dark:bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-              </label>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-800 dark:text-gray-200">Weekly Summary Reports</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Receive a summary of driver performance every Monday.</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input checked className="sr-only peer" type="checkbox" />
-                <div className="w-11 h-6 bg-gray-200 dark:bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-              </label>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-800 dark:text-gray-200">Policy Update Notifications</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Get notified when client policies are about to expire.</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input className="sr-only peer" type="checkbox" />
-                <div className="w-11 h-6 bg-gray-200 dark:bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-              </label>
-            </div>
+            <ToggleRow title={'High-Risk Driver Alerts'} description={'Get notified for severe driving incidents.'} checked={alertsOn} onChange={(e) => setAlertsOn(e.target.checked)} />
+            <ToggleRow title={'Weekly Summary Reports'} description={'Receive a summary of driver performance every Monday.'} checked={true} onChange={() => {}} />
+            <ToggleRow title={'Policy Update Notifications'} description={'Get notified when client policies are about to expire.'} checked={false} onChange={() => {}} />
           </div>
         </Card>
       </div>
