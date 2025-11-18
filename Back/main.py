@@ -1,6 +1,7 @@
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Query
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from sqlmodel import SQLModel, Session, create_engine, select
+from sqlmodel import SQLModel, Session, select
+from db import engine, get_session
 from typing import Optional, List
 from datetime import datetime
 import uuid
@@ -9,8 +10,6 @@ from models import Device, Event, Incident
 from rules import compute_risk, severity_from_score
 from storage import save_thumbnail
 
-DB_FILE = "sqlite:///./fastapi_prototype.db"
-engine = create_engine(DB_FILE, echo=False)
 
 app = FastAPI(title="Driving Risk Prototype API")
 
@@ -101,6 +100,11 @@ def list_incidents(from_ts: Optional[str] = Query(None), to_ts: Optional[str] = 
                 "thumbnail": r.thumbnail_path,
             })
         return out
+
+
+# include drivers router (refactored)
+from routers.drivers import router as drivers_router
+app.include_router(drivers_router)
 
 
 @app.post("/api/v1/devices/{device_id}/config")
