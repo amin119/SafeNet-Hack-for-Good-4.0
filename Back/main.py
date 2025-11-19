@@ -105,6 +105,10 @@ def list_incidents(from_ts: Optional[str] = Query(None), to_ts: Optional[str] = 
 # include drivers router (refactored)
 from routers.drivers import router as drivers_router
 app.include_router(drivers_router)
+from routers.dashboard import router as dashboard_router
+app.include_router(dashboard_router)
+from routers.reports import router as reports_router
+app.include_router(reports_router)
 
 
 @app.post("/api/v1/devices/{device_id}/config")
