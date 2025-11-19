@@ -45,3 +45,21 @@ class AdminSettings(SQLModel, table=True):
     weekly_summary: bool = True
     policy_notifications: bool = False
     data_retention_days: Optional[int] = 365
+
+class User(SQLModel, table=True):
+    """Simple user table for admin users / signups.
+
+    - password is stored hashed in `hashed_password`
+    - first created user will be granted `is_admin=True` by signup logic
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: str
+    full_name: Optional[str] = None
+    car_mark: Optional[str] = None
+    car_model: Optional[str] = None
+    license_plate: Optional[str] = None
+    hashed_password: Optional[str] = None
+    is_admin: bool = False
+    created_at: Optional[datetime] = None
+    share_anonymous_location: bool = False
+    share_anonymous_crash: bool = False

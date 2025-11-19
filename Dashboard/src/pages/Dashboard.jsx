@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import StatsCard from '../components/StatsCard'
 import VulnerableDriversTable from '../components/VulnerableDriversTable'
 import RiskAnalysis from '../components/RiskAnalysis'
@@ -21,13 +23,23 @@ export default function Dashboard() {
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-
+  const navigate = useNavigate()
+  const auth = useAuth()
   useEffect(() => {
     let mounted = true
     const fetchSummary = async () => {
       setLoading(true)
       try {
-        const res = await fetch('http://localhost:8000/api/v1/dashboard/summary')
+        // Use fetchWithAuth when available so the Authorization header is set.
+        const res = auth && auth.fetchWithAuth
+          ? await auth.fetchWithAuth('/api/v1/dashboard/summary')
+          : await fetch('/api/v1/dashboard/summary')
+
+        if (res.status === 401) {
+          navigate('/login')
+          return
+        }
+
         if (!res.ok) throw new Error(`dashboard summary fetch failed: ${res.status}`)
         const data = await res.json()
         if (!mounted) return
@@ -44,7 +56,7 @@ export default function Dashboard() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [auth, navigate])
 
   return (
     <div>

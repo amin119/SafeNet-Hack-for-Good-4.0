@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "SafeNet Backend - Test Collection",
+    "_postman_id": "safenet-backend-collection",
+    "description": "Collection to test SafeNet backend endpoints (signup, login, dashboard, incidents, events, snapshots, device config, ack alert).\nSet the environment variables before running: `base_url`, `email`, `password`, `token`, `device_id`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Signup",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"full_name\": \"{{full_name}}\",\n  \"car_mark\": \"{{car_mark}}\",\n  \"car_model\": \"{{car_model}}\",\n  \"license_plate\": \"{{license_plate}}\",\n  \"share_anonymous_location\": {{share_anonymous_location}},\n  \"share_anonymous_crash\": {{share_anonymous_crash}}\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/signup",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","auth","signup"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Login (save token)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","auth","login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Save access token and user email to environment",
+              "if (pm.response.code === 200) {",
+              "  var json = pm.response.json();",
+              "  if (json.access_token) {",
+              "    pm.environment.set('token', json.access_token);",
+              "  }",
+              "  if (json.user && json.user.email) {",
+              "    pm.environment.set('user_email', json.user.email);",
+              "  }",
+              "  pm.test('login returned token', function() { pm.expect(json.access_token).to.be.a('string'); });",
+              "} else {",
+              "  pm.test('login response ok', function() { pm.expect(pm.response.code).to.equal(200); });",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Dashboard Summary (admin only)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/dashboard/summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","dashboard","summary"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Incidents",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/incidents",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","incidents"
+          ],
+          "query": [
+            {
+              "key": "from_ts",
+              "value": ""
+            },
+            {
+              "key": "to_ts",
+              "value": ""
+            },
+            {
+              "key": "severity",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Post Event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"{{device_id}}\",\n  \"timestamp\": \"2025-11-19T12:00:00Z\",\n  \"some_metric\": 1.23\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/events",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","events"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Upload Snapshot (multipart)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "device_id",
+              "value": "{{device_id}}",
+              "type": "text"
+            },
+            {
+              "key": "timestamp",
+              "value": "2025-11-19T12:00:00Z",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/snapshots",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","snapshots"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update Device Config",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"settingA\": true,\n  \"threshold\": 0.8\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/devices/{{device_id}}/config",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","devices","{{device_id}}","config"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Ack Alert",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"alert_id\": \"SAMPLE-ALERT-123\",\n  \"ack_by\": \"{{user_email}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/alerts/ack",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api","v1","alerts","ack"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Drivers",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/drivers", "host": ["{{base_url}}"], "path": ["api","v1","drivers"] } }
+    },
+    {
+      "name": "Get Driver",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/drivers/{{device_id}}", "host": ["{{base_url}}"], "path": ["api","v1","drivers","{{device_id}}"], "query": [ { "key": "limit", "value": "10" } ] } }
+    },
+    {
+      "name": "Reports Overview",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/reports/overview", "host": ["{{base_url}}"], "path": ["api","v1","reports","overview"] } }
+    },
+    {
+      "name": "Reports Accident (by device)",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/reports/accident/{{device_id}}", "host": ["{{base_url}}"], "path": ["api","v1","reports","accident","{{device_id}}"] } }
+    },
+    {
+      "name": "Reports Monthly (by device)",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/reports/monthly/{{device_id}}", "host": ["{{base_url}}"], "path": ["api","v1","reports","monthly","{{device_id}}"] } }
+    },
+    {
+      "name": "Get Settings",
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/api/v1/settings", "host": ["{{base_url}}"], "path": ["api","v1","settings"] } }
+    },
+    {
+      "name": "Update Settings",
+      "request": {
+        "method": "PUT",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\n  \"full_name\": \"Admin User\",\n  \"language\": \"English (United States)\",\n  \"theme\": \"light\",\n  \"alerts_on\": true\n}" },
+        "url": { "raw": "{{base_url}}/api/v1/settings", "host": ["{{base_url}}"], "path": ["api","v1","settings"] }
+      }
+    }
+  ]
+}
