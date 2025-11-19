@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
 import ReportCard from '../components/ReportCard'
@@ -6,14 +6,15 @@ import DonutChart from '../components/DonutChart'
 import TipItem from '../components/TipItem'
 import ComparisonList from '../components/ComparisonList'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import { useLocation } from 'react-router-dom'
 
-const stats = [
+const defaultStats = [
   { title: 'Avg. Speed', value: '42 mph', foot: '-5% from last month', tone: 'success' },
   { title: 'Avg. Braking Force', value: '0.32 G', foot: '-10% from last month', tone: 'success' },
   { title: 'Avg. Cornering', value: '0.25 G', foot: 'Improved', tone: 'success' },
 ]
 
-const overview = [
+const defaultOverview = [
   { label: 'SafeNet Model Detections', value: '38', detail: 'Total events logged this month' },
   { label: 'True Positives', value: '35', detail: '92% Accuracy', toneClass: 'text-success-green' },
   { label: 'False Positives', value: '3', detail: '8% Error Rate', toneClass: 'text-warning-amber' },
@@ -37,16 +38,57 @@ const comparisonItems = [
 
 export default function MonthlyReport() {
   useDocumentTitle('DriverShield - Monthly Report')
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const device = params.get('device')
+
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [data, setData] = useState(null)
+
+  useEffect(() => {
+    let mounted = true
+    const fetchMonthly = async () => {
+      if (!device) return
+      setLoading(true)
+      try {
+        const res = await fetch(`http://localhost:8000/api/v1/reports/monthly/${encodeURIComponent(device)}`)
+        if (!res.ok) throw new Error(`fetch monthly report failed: ${res.status}`)
+        const json = await res.json()
+        if (mounted) setData(json)
+      } catch (err) {
+        console.error(err)
+        if (mounted) setError(err.message)
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+    fetchMonthly()
+    return () => { mounted = false }
+  }, [device])
+
+  const stats = data ? [
+    { title: 'Avg. Speed', value: data.avg_rpm_30d ? `${Math.round((data.avg_rpm_30d/60)*1)||'N/A'} mph` : 'N/A', foot: '-5% from last month', tone: 'success' },
+    { title: 'Avg. Braking Force', value: `${(data.hard_braking_30d || 0)} events`, foot: '-10% from last month', tone: 'success' },
+    { title: 'Avg. Cornering', value: `${(data.sharp_cornering_30d || 0)} events`, foot: 'Improved', tone: 'success' },
+  ] : defaultStats
+
+  const overview = data ? [
+    { label: 'SafeNet Model Detections', value: data.total_events_30d || 0, detail: 'Total events logged this month' },
+    { label: 'Speeding Events (30d)', value: data.speeding_events_30d || 0, detail: 'Speeding occurrences in last 30 days' },
+    { label: 'Hard Braking (30d)', value: data.hard_braking_30d || 0, detail: 'Hard braking events' },
+    { label: 'Sharp Cornering (30d)', value: data.sharp_cornering_30d || 0, detail: 'Cornering events' },
+  ] : defaultOverview
 
   return (
     <div>
-      <PageHeader title={"John Doe's Monthly Report"} subtitle={'October 1 - October 31, 2023'} />
+      <PageHeader title={device ? `${device} - Monthly Report` : "Monthly Report"} subtitle={'Last 30 days'} backTo={'/reports'} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
         <div className="lg:col-span-2">
           <Card title="Monthly Driving Summary">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
-              {stats.map((s, i) => (
+              {(stats || defaultStats).map((s, i) => (
                 <ReportCard key={i} highlight>
                   <p className="text-gray-600 dark:text-gray-300 font-medium">{s.title}</p>
                   <p className="text-gray-900 dark:text-white text-2xl font-bold">{s.value}</p>
@@ -60,12 +102,12 @@ export default function MonthlyReport() {
         <ReportCard>
           <DonutChart value={88} label={'/ 100'} />
           <p className="font-semibold mt-2 text-lg">Monthly Safety Score</p>
-          <p className="text-sm text-success-green font-medium">Excellent</p>
+          <p className="text-sm text-success-green font-medium">{data ? (data.avg_rpm_30d ? 'Calculated' : 'N/A') : 'Summary'}</p>
         </ReportCard>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-6 mt-6">
-        {overview.map((o, idx) => (
+        {(overview || defaultOverview).map((o, idx) => (
           <div key={idx} className="flex flex-col gap-2 rounded-xl p-4 bg-white dark:bg-[#0A2A4E] border border-gray-200 dark:border-gray-700">
             <p className="text-gray-600 dark:text-gray-300 text-sm font-medium">{o.label}</p>
             <p className="text-gray-900 dark:text-white text-2xl font-bold">{o.value}</p>

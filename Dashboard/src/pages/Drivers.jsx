@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import StatsCard from '../components/StatsCard'
 import Card from '../components/Card'
 import PageHeader from '../components/PageHeader'
@@ -12,35 +13,107 @@ import useDocumentTitle from '../hooks/useDocumentTitle'
 export default function Drivers() {
   useDocumentTitle('DriverShield - Driver Details')
 
-  const sampleDrivers = [
-    { id: 'john_doe', name: 'John Doe', policy: 'POL123456789', email: 'john.doe@example.com', category: 'Elderly', vehicle: 'Old Car', lastTrip: '2h ago', miles: '12,450 mi', score: 65, scoreLabel: 'High Risk', avgRpm: '3,500', braking: '0.45 G', cornering: '0.38 G', speedingEvents: 12, history: ['No accidents reported in the last 24 months. 1 minor fender-bender reported on 03/15/2021.'] },
-    { id: 'jane_smith', name: 'Jane Smith', policy: 'POL987654321', email: 'jane.smith@example.com', category: 'Adult', vehicle: 'Sedan', lastTrip: '1d ago', miles: '8,230 mi', score: 88, scoreLabel: 'Low Risk', avgRpm: '2,900', braking: '0.32 G', cornering: '0.25 G', speedingEvents: 2, history: ['No accidents reported.'] },
-    { id: 'mike_johnson', name: 'Mike Johnson', policy: 'POL555666', email: 'mike.j@example.com', category: 'Young Adult', vehicle: 'Truck', lastTrip: '3h ago', miles: '20,100 mi', score: 72, scoreLabel: 'Medium Risk', avgRpm: '3,800', braking: '0.50 G', cornering: '0.45 G', speedingEvents: 5, history: ['1 minor accident reported in 2022.'] }
-  ]
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const deviceParam = params.get('device')
 
-  const [selected, setSelected] = useState(sampleDrivers[0])
+  const [drivers, setDrivers] = useState([])
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedSummary, setSelectedSummary] = useState(null) // summary from list endpoint
+  const [selectedDetails, setSelectedDetails] = useState(null) // details from get_driver endpoint
+  const [loadingList, setLoadingList] = useState(false)
+  const [loadingDetails, setLoadingDetails] = useState(false)
+  const [error, setError] = useState(null)
 
-  const alertItems = [
-    { icon: 'speed', title: 'Excessive Speeding Detected', subtitle: '15 mph over limit on I-95. Today at 2:45 PM.' },
-    { icon: 'phone_iphone', title: 'Distracted Driving (Phone Use)', subtitle: 'Phone detected in hand for 25s. Yesterday at 9:12 AM.' },
-    { icon: 'airline_stops', title: 'Sharp Cornering', subtitle: 'High G-force turn on Elm Street. 3 days ago at 6:30 PM.' },
-    { icon: 'emergency', title: 'Hard Braking Event', subtitle: 'Sudden stop detected. 4 days ago at 8:05 AM.' },
-  ]
+  // fetch drivers list on mount
+  useEffect(() => {
+    const fetchDrivers = async () => {
+      setLoadingList(true)
+      try {
+        const res = await fetch('http://localhost:8000/api/v1/drivers')
+        if (!res.ok) throw new Error(`list drivers failed: ${res.status}`)
+        const data = await res.json()
+        setDrivers(data)
+        if (data && data.length > 0) {
+          // if a device query param is present, select that driver
+          if (deviceParam) {
+            const found = data.find((dd) => dd.id === deviceParam)
+            if (found) setSelectedSummary(found)
+            else setSelectedSummary(data[0])
+          } else {
+            setSelectedSummary(data[0])
+          }
+        }
+      } catch (err) {
+        console.error(err)
+        setError(err.message)
+      } finally {
+        setLoadingList(false)
+      }
+    }
+    fetchDrivers()
+  }, [])
 
-  const riskItems = [
-    { label: 'Night Driving Frequency', badge: 'High', color: 'warning-amber', progress: '80%' },
-    { label: 'Urban vs Highway Driving', badge: '70% Urban', color: 'info-teal', progress: '70%' },
-    { label: 'Fatigue Alerts', value: '2 events' },
-    { label: 'Unusual Route Deviation', value: '1 instance' },
-    { label: 'Weather Condition Driving', value: 'Frequent (Rain)' },
-  ]
+  // fetch details when selectedSummary changes
+  useEffect(() => {
+    if (!selectedSummary) return
+    const fetchDetails = async () => {
+      setLoadingDetails(true)
+      try {
+        const res = await fetch(`http://localhost:8000/api/v1/drivers/${selectedSummary.id}`)
+        if (!res.ok) throw new Error(`get driver failed: ${res.status}`)
+        const data = await res.json()
+        setSelectedDetails(data)
+      } catch (err) {
+        console.error(err)
+        setError(err.message)
+      } finally {
+        setLoadingDetails(false)
+      }
+    }
+    fetchDetails()
+  }, [selectedSummary])
+
+  // map backend alerts into AlertLog items
+  const alertItems = (selectedDetails && selectedDetails.alerts ? selectedDetails.alerts.map((a) => ({
+    icon: a.severity === 'high' ? 'emergency' : (a.severity === 'moderate' ? 'speed' : 'warning'),
+    title: a.title || `${a.severity} alert`,
+    subtitle: `${a.score} — ${a.timestamp}`,
+  })) : [])
+
+  const riskItems = selectedDetails && selectedDetails.risk_factors ? selectedDetails.risk_factors : []
+
+  // additional telemetry from backend
+  const avgRpm = selectedDetails && selectedDetails.avgRpm ? selectedDetails.avgRpm : (selectedSummary && selectedSummary.avgRpm ? selectedSummary.avgRpm : '-')
+  const braking = selectedDetails && selectedDetails.braking !== undefined && selectedDetails.braking !== null ? selectedDetails.braking : (selectedSummary && selectedSummary.braking ? selectedSummary.braking : '-')
+  const cornering = selectedDetails && selectedDetails.cornering !== undefined && selectedDetails.cornering !== null ? selectedDetails.cornering : (selectedSummary && selectedSummary.cornering ? selectedSummary.cornering : '-')
+  const speedingEvents = (selectedDetails && typeof selectedDetails.speedingEvents === 'number') ? selectedDetails.speedingEvents : (selectedSummary && typeof selectedSummary.speedingEvents === 'number' ? selectedSummary.speedingEvents : '-')
+
+  // client-side filtered list (search by name, policy or id)
+  const filteredDrivers = React.useMemo(() => {
+    const term = (searchTerm || '').trim().toLowerCase()
+    if (!term) return drivers
+    return drivers.filter((d) => {
+      const name = (d.name || '').toLowerCase()
+      const policy = (d.policy || '').toLowerCase()
+      const id = (d.id || '').toLowerCase()
+      const email = (d.email || '').toLowerCase()
+      return name.includes(term) || policy.includes(term) || id.includes(term) || email.includes(term)
+    })
+  }, [drivers, searchTerm])
 
   return (
     <div>
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-6">
         <div className="lg:col-span-1">
           <Card title="Drivers">
-            <DriverList drivers={sampleDrivers} selectedId={selected.id} onSelect={setSelected} />
+            <div className="mb-3 flex items-center gap-2">
+              <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search drivers by name, policy or id" className="w-full rounded-md border px-3 py-2 text-sm" />
+              {searchTerm && <button onClick={() => setSearchTerm('')} className="text-sm text-gray-500">Clear</button>}
+            </div>
+            <DriverList drivers={filteredDrivers} selectedId={selectedSummary ? selectedSummary.id : null} onSelect={(d) => setSelectedSummary(d)} />
+            {loadingList && <p className="text-sm text-gray-500 mt-2">Loading drivers...</p>}
+            {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
           </Card>
         </div>
 
@@ -51,8 +124,8 @@ export default function Drivers() {
                 <span className="material-symbols-outlined">arrow_back</span>
               </button>
               <div>
-                <p className="text-gray-900 dark:text-white text-2xl sm:text-3xl font-bold leading-tight tracking-[-0.03em]">{selected.name}</p>
-                <p className="text-gray-500 dark:text-gray-400">Policy #{selected.policy}</p>
+                <p className="text-gray-900 dark:text-white text-2xl sm:text-3xl font-bold leading-tight tracking-[-0.03em]">{(selectedSummary && selectedSummary.name) || (selectedDetails && selectedDetails.profile && selectedDetails.profile.name) || '—'}</p>
+                <p className="text-gray-500 dark:text-gray-400">Policy #{(selectedSummary && selectedSummary.policy) || (selectedDetails && selectedDetails.profile && selectedDetails.profile.policy) || '—'}</p>
               </div>
             </div>
             <div className="flex gap-3 overflow-x-auto">
@@ -70,32 +143,32 @@ export default function Drivers() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
             <div className="lg:col-span-2">
               <Card title="Driver Profile">
-                <DriverProfile driver={selected} />
+                <DriverProfile driver={selectedDetails ? { ...selectedDetails.profile, history: (selectedDetails.alerts || []).map(a => a.title) } : (selectedSummary || {})} />
               </Card>
             </div>
 
-            <DriverScore score={selected.score} status={selected.scoreLabel} />
+            <DriverScore score={(selectedDetails && selectedDetails.score) || (selectedSummary && selectedSummary.score) || 0} status={(selectedDetails && selectedDetails.scoreLabel) || (selectedSummary && selectedSummary.scoreLabel) || 'Unknown'} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-6">
             <div className="flex flex-col gap-2 rounded-xl p-4 bg-surface border border-surface">
               <p className="text-gray-600 dark:text-gray-300 text-sm font-medium">Avg. RPM</p>
-              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{selected.avgRpm}</p>
+              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{avgRpm || '-'}</p>
               <p className="text-warning-amber text-sm font-medium flex items-center gap-1"><span className="material-symbols-outlined text-base">arrow_upward</span>Higher than avg.</p>
             </div>
             <div className="flex flex-col gap-2 rounded-xl p-4 bg-surface border border-surface">
               <p className="text-gray-600 dark:text-gray-300 text-sm font-medium">Avg. Braking Force</p>
-              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{selected.braking}</p>
+              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{braking || '-'}</p>
               <p className="text-success-green text-sm font-medium flex items-center gap-1"><span className="material-symbols-outlined text-base">arrow_downward</span>Within safe range</p>
             </div>
             <div className="flex flex-col gap-2 rounded-xl p-4 bg-surface border border-surface">
               <p className="text-gray-600 dark:text-gray-300 text-sm font-medium">Avg. Sharp Cornering</p>
-              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{selected.cornering}</p>
+              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{cornering || '-'}</p>
               <p className="text-warning-amber text-sm font-medium flex items-center gap-1"><span className="material-symbols-outlined text-base">arrow_upward</span>Borderline aggressive</p>
             </div>
             <div className="flex flex-col gap-2 rounded-xl p-4 bg-surface border border-surface">
               <p className="text-gray-600 dark:text-gray-300 text-sm font-medium">Speeding Events</p>
-              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{selected.speedingEvents}</p>
+              <p className="text-gray-900 dark:text-gray-100 text-2xl font-bold">{speedingEvents}</p>
               <p className="text-alert-red text-sm font-medium flex items-center gap-1"><span className="material-symbols-outlined text-base">dangerous</span>Action required</p>
             </div>
           </div>

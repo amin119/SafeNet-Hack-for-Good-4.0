@@ -62,8 +62,46 @@ html, body, #root { height: 100%; }
 .size-8{width:var(--size-8);height:var(--size-8)}
 .size-10{width:var(--size-10);height:var(--size-10)}
 
-/* Sidebar specific tweak to ensure contrast matches screenshot */
-.app-sidebar { background-color: var(--dark-bg); color: var(--text); }
+/* Sidebar specific tweak to ensure contrast matches screenshot
+	The sidebar uses a dark-blue surface even in light mode, so force
+	the text color to white for good contrast. In dark mode the
+	variables already set `--text` to a light color, but we keep an
+	explicit color here to match the design. */
+.app-sidebar { background-color: var(--dark-bg); color: #ffffff; }
+
+/* Force common gray text utility classes to be white inside the sidebar
+	 so that component-level Tailwind utility classes don't reduce contrast. */
+.app-sidebar .text-gray-600,
+.app-sidebar .text-gray-900,
+.app-sidebar .text-gray-500,
+.app-sidebar .text-gray-800,
+.app-sidebar .text-gray-300 {
+	color: #ffffff !important;
+}
+
+/* Theme toggle buttons (Settings page) */
+.theme-toggle-btn {
+	display: block;
+	border-radius: 0.75rem;
+	padding: 1rem;
+	text-align: left;
+	border: 2px solid var(--surface-border);
+	background: transparent;
+	color: inherit;
+	transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.theme-toggle-btn p { margin: 0; }
+.theme-toggle-btn.active {
+	/* Don't fill the whole button — only highlight the indicator */
+	border-color: var(--primary);
+}
+.theme-toggle-btn .muted { color: var(--muted); }
+
+/* Theme indicator (small radio-like circle on the right) */
+.theme-indicator { width: 24px; height: 24px; border-radius: 9999px; display:flex; align-items:center; justify-content:center; border:2px solid var(--surface-border); }
+.theme-indicator-dot { width: 12px; height: 12px; border-radius: 9999px; background: transparent; transition: background-color 140ms ease; }
+.theme-indicator.active { border-color: var(--primary); }
+.theme-indicator.active .theme-indicator-dot { background: var(--primary); }
 
 /* Ensure cards have consistent border radius and shadow in both themes */
 .card { border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(4,8,16,0.04); }

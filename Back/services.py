@@ -1,7 +1,7 @@
 import json
 from typing import List, Dict, Any
 from sqlmodel import select
-from models import Device, Incident, Event
+from models import Device, Incident, Event, AdminSettings
 from rules import compute_risk
 
 
@@ -398,3 +398,71 @@ def get_driver(session, device_id: str, limit: int = 10) -> Dict[str, Any]:
         "cornering": (round(cornering_sum / cornering_count, 2) if cornering_count else None),
         "speedingEvents": speeding,
     }
+
+
+def get_settings(session) -> Dict[str, Any]:
+    """Return the application/admin settings. If not present, create defaults."""
+    q = select(AdminSettings)
+    s = session.exec(q).first()
+    if not s:
+        s = AdminSettings(
+            full_name="Admin User",
+            email="admin@insurance.co",
+            language="English (United States)",
+            theme="light",
+            alerts_on=True,
+            weekly_summary=True,
+            policy_notifications=False,
+            data_retention_days=365,
+        )
+        session.add(s)
+        session.commit()
+        session.refresh(s)
+
+    return {
+        "fullName": s.full_name,
+        "email": s.email,
+        "language": s.language,
+        "theme": s.theme,
+        "alertsOn": bool(s.alerts_on),
+        "weeklySummary": bool(s.weekly_summary),
+        "policyNotifications": bool(s.policy_notifications),
+        "dataRetentionDays": s.data_retention_days,
+    }
+
+
+def update_settings(session, data: Dict[str, Any]) -> Dict[str, Any]:
+    """Create or update the AdminSettings row from the provided payload.
+
+    The frontend uses keys like `fullName`, `email`, `language`, `theme`,
+    `alertsOn`, `weeklySummary`, `policyNotifications`, `dataRetentionDays`.
+    """
+    q = select(AdminSettings)
+    s = session.exec(q).first()
+    if not s:
+        s = AdminSettings()
+
+    if 'fullName' in data:
+        s.full_name = data.get('fullName')
+    if 'email' in data:
+        s.email = data.get('email')
+    if 'language' in data:
+        s.language = data.get('language')
+    if 'theme' in data:
+        s.theme = data.get('theme')
+    if 'alertsOn' in data:
+        s.alerts_on = bool(data.get('alertsOn'))
+    if 'weeklySummary' in data:
+        s.weekly_summary = bool(data.get('weeklySummary'))
+    if 'policyNotifications' in data:
+        s.policy_notifications = bool(data.get('policyNotifications'))
+    if 'dataRetentionDays' in data:
+        try:
+            s.data_retention_days = int(data.get('dataRetentionDays'))
+        except Exception:
+            pass
+
+    session.add(s)
+    session.commit()
+    session.refresh(s)
+    return get_settings(session)
