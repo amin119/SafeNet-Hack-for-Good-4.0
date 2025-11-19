@@ -20,7 +20,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-          <Route path="/dashboard" element={<RequireAuth><Layout><Dashboard /></Layout></RequireAuth>} />
+          <Route path="/dashboard" element={<RequireAuth requireAdmin={true}><Layout><Dashboard /></Layout></RequireAuth>} />
           <Route path="/drivers" element={<RequireAuth><Layout><Drivers /></Layout></RequireAuth>} />
           <Route path="/reports" element={<RequireAuth><Layout><Reports /></Layout></RequireAuth>} />
           <Route path="/reports/accident" element={<RequireAuth><Layout><AccidentReport /></Layout></RequireAuth>} />
