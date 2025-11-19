@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 from db import get_session
 from models import User
 import auth
+from models import Device
+import json
 
 router = APIRouter()
 
@@ -52,6 +54,28 @@ def signup(payload: dict, session=Depends(get_session)):
     session.add(u)
     session.commit()
     session.refresh(u)
+
+    # Create a lightweight Device record so this user appears in the Drivers list
+    try:
+        # use a predictable device_id for user-created drivers
+        device_id = f"user-{u.id}"
+        vehicle = None
+        if car_mark or car_model or license_plate:
+            vehicle = " ".join([p for p in (car_mark, car_model) if p])
+            if license_plate:
+                vehicle = f"{vehicle} ({license_plate})" if vehicle else f"{license_plate}"
+
+        cfg = {
+            "name": u.full_name or u.email,
+            "email": u.email,
+            "vehicle": vehicle or "",
+        }
+        d = Device(device_id=device_id, config=json.dumps(cfg))
+        session.add(d)
+        session.commit()
+    except Exception:
+        # do not block signup on device creation; dashboard will simply not show
+        pass
 
     return {"email": u.email, "full_name": u.full_name, "is_admin": u.is_admin}
 

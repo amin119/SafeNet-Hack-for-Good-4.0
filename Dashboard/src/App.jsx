@@ -3,7 +3,6 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import Dashboard from './pages/Dashboard'
-import Signup from './pages/Signup'
 import Drivers from './pages/Drivers'
 import Reports from './pages/Reports'
 import AccidentReport from './pages/AccidentReport'
@@ -19,9 +18,7 @@ export default function App() {
       <ErrorBoundary>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-
           <Route path="/dashboard" element={<RequireAuth requireAdmin={true}><Layout><Dashboard /></Layout></RequireAuth>} />
           <Route path="/drivers" element={<RequireAuth><Layout><Drivers /></Layout></RequireAuth>} />
           <Route path="/reports" element={<RequireAuth><Layout><Reports /></Layout></RequireAuth>} />

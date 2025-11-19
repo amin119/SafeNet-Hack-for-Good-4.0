@@ -18,7 +18,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"full_name\": \"{{full_name}}\"\n}"
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"full_name\": \"{{full_name}}\",\n  \"car_mark\": \"{{car_mark}}\",\n  \"car_model\": \"{{car_model}}\",\n  \"license_plate\": \"{{license_plate}}\",\n  \"share_anonymous_location\": {{share_anonymous_location}},\n  \"share_anonymous_crash\": {{share_anonymous_crash}}\n}"
         },
         "url": {
           "raw": "{{base_url}}/api/v1/auth/signup",
