@@ -27,3 +27,21 @@ class Incident(SQLModel, table=True):
     severity: str
     thumbnail_path: Optional[str] = None
     payload: Optional[str] = None
+
+
+class AdminSettings(SQLModel, table=True):
+    """Singleton-style table to store admin/profile/settings for the app.
+
+    The frontend `Settings.jsx` expects fields like full name, email, language,
+    theme and notification toggles. We store them here and return/update via
+    API endpoints.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    language: Optional[str] = "English (United States)"
+    theme: Optional[str] = "light"
+    alerts_on: bool = True
+    weekly_summary: bool = True
+    policy_notifications: bool = False
+    data_retention_days: Optional[int] = 365

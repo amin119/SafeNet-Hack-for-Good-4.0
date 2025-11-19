@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import StatsCard from '../components/StatsCard'
 import VulnerableDriversTable from '../components/VulnerableDriversTable'
 import RiskAnalysis from '../components/RiskAnalysis'
@@ -18,6 +18,34 @@ const legendItems = [
 export default function Dashboard() {
   useDocumentTitle('DriverShield - Dashboard')
 
+  const [summary, setSummary] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let mounted = true
+    const fetchSummary = async () => {
+      setLoading(true)
+      try {
+        const res = await fetch('http://localhost:8000/api/v1/dashboard/summary')
+        if (!res.ok) throw new Error(`dashboard summary fetch failed: ${res.status}`)
+        const data = await res.json()
+        if (!mounted) return
+        setSummary(data)
+      } catch (err) {
+        console.error(err)
+        if (mounted) setError(err.message)
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    fetchSummary()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   return (
     <div>
       <div className="flex flex-wrap justify-between items-center gap-4">
@@ -26,9 +54,9 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-        <StatsCard title="Total Drivers Monitored" value="1,482" delta="+1.5%" deltaType="up" />
-        <StatsCard title="Active High-Risk Alerts" value="31" delta="+8.2%" deltaType="up" />
-        <StatsCard title="Average Fleet Score" value="82/100" delta="-2.1%" deltaType="down" />
+        <StatsCard title="Total Drivers Monitored" value={summary ? summary.total_drivers : '—'} delta="+1.5%" deltaType="up" />
+        <StatsCard title="Active High-Risk Alerts" value={summary ? summary.active_high_risk_alerts : '—'} delta="+8.2%" deltaType="up" />
+        <StatsCard title="Average Fleet Score" value={summary ? summary.average_fleet_score : '—'} delta="-2.1%" deltaType="down" />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mt-6">
@@ -39,13 +67,17 @@ export default function Dashboard() {
         </div>
         <Card>
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">Détection de Distraction &amp; Fatigue</h3>
-          <DonutChart value={12} label="Events" />
+          <DonutChart value={summary ? (summary.event_breakdown.phone_use + summary.event_breakdown.drowsiness + summary.event_breakdown.inattention) : 0} label="Events" />
           <LegendList items={legendItems} />
         </Card>
       </div>
 
       <div className="rounded-xl p-6 bg-white dark:bg-[#0A2A4E] border border-gray-200 dark:border-gray-700 mt-6">
-        <RiskAnalysis />
+        <RiskAnalysis
+          speeding={summary ? summary.speeding_incidents : 0}
+          hardBraking={summary ? summary.hard_braking : 0}
+          sharpCornering={summary ? summary.sharp_cornering : 0}
+        />
       </div>
     </div>
   )
