@@ -55,6 +55,11 @@ class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     email: str
     full_name: Optional[str] = None
+    car_mark: Optional[str] = None
+    car_model: Optional[str] = None
+    license_plate: Optional[str] = None
     hashed_password: Optional[str] = None
     is_admin: bool = False
     created_at: Optional[datetime] = None
+    share_anonymous_location: bool = False
+    share_anonymous_crash: bool = False

@@ -34,15 +34,18 @@ export default function Layout({ children }) {
               <p className="text-sm font-medium leading-normal">Settings</p>
             </NavLink>
           </div>
-          <div className="flex items-center gap-3 p-2">
-            <div className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" style={{backgroundImage: `url("https://via.placeholder.com/96")`}}></div>
-            <div className="flex flex-col">
-              <h1 className="text-gray-900 dark:text-white text-base font-medium leading-normal">{auth?.user?.name || 'Guest'}</h1>
-              <p className="text-gray-500 dark:text-gray-400 text-sm font-normal leading-normal">{auth?.user?.email || '—'}</p>
+          <div className="flex items-center gap-3 p-2 min-w-0">
+            <div className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 flex-shrink-0" style={{backgroundImage: `url("https://via.placeholder.com/96")`}}></div>
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-gray-900 dark:text-white text-base font-medium leading-normal truncate">{auth?.user?.name || 'Guest'}</h1>
+              <p className="text-gray-500 dark:text-gray-400 text-sm font-normal leading-normal truncate">{auth?.user?.email || '—'}</p>
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto flex-shrink-0">
               {auth?.user ? (
-                <button onClick={() => { auth.logout(); navigate('/login') }} className="text-sm text-alert-red">Sign out</button>
+                <button onClick={() => { auth.logout(); navigate('/login') }} className="flex items-center gap-2 text-sm text-alert-red px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900">
+                  <span className="material-symbols-outlined text-base">logout</span>
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
               ) : (
                 <button onClick={() => navigate('/login')} className="text-sm text-primary">Sign in</button>
               )}

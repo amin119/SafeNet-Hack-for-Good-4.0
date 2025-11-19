@@ -15,6 +15,11 @@ def signup(payload: dict, session=Depends(get_session)):
     email = (payload.get("email") or "").strip().lower()
     password = payload.get("password")
     full_name = payload.get("full_name") or payload.get("name")
+    car_mark = payload.get("car_mark")
+    car_model = payload.get("car_model")
+    license_plate = payload.get("license_plate")
+    share_anonymous_location = bool(payload.get("share_anonymous_location"))
+    share_anonymous_crash = bool(payload.get("share_anonymous_crash"))
 
     if not email or not password:
         raise HTTPException(status_code=400, detail="email and password required")
@@ -32,7 +37,18 @@ def signup(payload: dict, session=Depends(get_session)):
     any_user = session.exec(any_q).first()
     is_admin = False if any_user else True
 
-    u = User(email=email, full_name=full_name, hashed_password=hashed, is_admin=is_admin, created_at=datetime.utcnow())
+    u = User(
+        email=email,
+        full_name=full_name,
+        car_mark=car_mark,
+        car_model=car_model,
+        license_plate=license_plate,
+        share_anonymous_location=share_anonymous_location,
+        share_anonymous_crash=share_anonymous_crash,
+        hashed_password=hashed,
+        is_admin=is_admin,
+        created_at=datetime.utcnow(),
+    )
     session.add(u)
     session.commit()
     session.refresh(u)
