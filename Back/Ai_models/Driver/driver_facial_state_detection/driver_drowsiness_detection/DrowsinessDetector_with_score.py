@@ -31,21 +31,17 @@ class DrowsinessDetector(QMainWindow):
         self.right_eye_still_closed = False 
         self.yawn_in_progress = False  
         
-        # NEW: Drowsiness scoring and warning variables
+        # Drowsiness scoring and warning variables
         self.drowsiness_score = 0
         self.session_start_time = time.time()
-        self.last_yawn_time = 0
-        self.last_blink_time = 0
         self.yawn_timestamps = []
-        self.blink_timestamps = []
         
-        # Warning thresholds
+        # CONSERVATIVE thresholds to reduce false triggers
         self.thresholds = {
-            'prolonged_yawn': 7.0,      # seconds
-            'prolonged_microsleep': 4.0, # seconds
-            'yawns_per_minute': 3,       # yawns per minute
-            'blinks_per_minute_low': 8,  # too few blinks (staring)
-            'blinks_per_minute_high': 25 # too many blinks (fatigue)
+            'prolonged_yawn': 10.0,     # seconds - longer to reduce false yawn alerts
+            'prolonged_microsleep': 5.0, # seconds - longer microsleep threshold
+            'yawns_per_minute': 4,       # more yawns required to trigger
+            'high_score_alert': 80       # higher score required for alert
         }
 
         self.face_mesh = mp.solutions.face_mesh.FaceMesh(min_detection_confidence=0.5, min_tracking_confidence=0.5)
@@ -75,7 +71,7 @@ class DrowsinessDetector(QMainWindow):
         self.detecteye = YOLO("./detecteye/train/weights/best.pt")
         
         self.cap = cv2.VideoCapture(1)
-        time.sleep(1.000)
+        time.sleep(2.000)
 
         self.frame_queue = queue.Queue(maxsize=2)
         self.stop_event = threading.Event()
@@ -86,7 +82,6 @@ class DrowsinessDetector(QMainWindow):
         self.capture_thread.start()
         self.process_thread.start()
 
-    # NEW: Warning creation method
     def create_warning(self, warning_type, severity, details):
         warning = {
             'timestamp': datetime.now().isoformat(),
@@ -106,43 +101,39 @@ class DrowsinessDetector(QMainWindow):
         with open('warnings.log', 'a') as f:
             f.write(json.dumps(warning) + '\n')
         
+        print(f"⚠️ WARNING: {warning_type} - {details}")
         return warning
 
-    # NEW: Helper method for recent events
     def get_recent_events(self, timestamps, time_window):
         current_time = time.time()
         return len([ts for ts in timestamps if current_time - ts <= time_window])
 
-    # NEW: Drowsiness score calculation
     def calculate_drowsiness_score(self):
         score = 0
         
-        # Microsleep contribution (0-40 points)
-        if self.microsleeps > 0:
-            score += min(40, (self.microsleeps / self.thresholds['prolonged_microsleep']) * 40)
+        # Microsleep contribution (0-60 points) - more conservative
+        if self.microsleeps >= 3.0:  # Only start counting after 3 seconds
+            microsleep_score = min(60, ((self.microsleeps - 3.0) / (self.thresholds['prolonged_microsleep'] - 3.0)) * 60)
+            score += microsleep_score
         
-        # Yawn duration contribution (0-25 points)  
-        if self.yawn_duration > 0:
-            score += min(25, (self.yawn_duration / self.thresholds['prolonged_yawn']) * 25)
+        # Yawn duration contribution (0-25 points) - more conservative
+        if self.yawn_duration >= 5.0:  # Only start counting after 5 seconds
+            yawn_duration_score = min(25, ((self.yawn_duration - 5.0) / (self.thresholds['prolonged_yawn'] - 5.0)) * 25)
+            score += yawn_duration_score
         
-        # Yawn frequency contribution (0-20 points)
-        recent_yawns = self.get_recent_events(self.yawn_timestamps, 60)  # Last 60 seconds
-        if recent_yawns >= self.thresholds['yawns_per_minute']:
-            score += min(20, (recent_yawns / self.thresholds['yawns_per_minute']) * 20)
-        
-        # Blink pattern contribution (0-15 points)
-        recent_blinks = self.get_recent_events(self.blink_timestamps, 60)
-        if recent_blinks < self.thresholds['blinks_per_minute_low']:  # Staring
-            score += 10
-        elif recent_blinks > self.thresholds['blinks_per_minute_high']:  # Frequent blinking
-            score += 5
+        # Yawn frequency contribution (0-15 points) - more conservative
+        recent_yawns = self.get_recent_events(self.yawn_timestamps, 90)  # 90-second window
+        if recent_yawns >= 3:  # Only start counting after 3 yawns
+            yawn_freq_score = min(15, ((recent_yawns - 2) / (self.thresholds['yawns_per_minute'] - 2)) * 15)
+            score += yawn_freq_score
         
         self.drowsiness_score = min(100, score)
         return self.drowsiness_score
 
-    # NEW: Warning checking method
     def check_warnings(self):
-        # Prolonged microsleep warning
+        # Only trigger warnings for more severe cases
+        
+        # Prolonged microsleep warning (more conservative)
         if self.microsleeps >= self.thresholds['prolonged_microsleep']:
             self.create_warning(
                 'PROLONGED_MICROSLEEP', 
@@ -151,7 +142,7 @@ class DrowsinessDetector(QMainWindow):
             )
             self.play_sound_in_thread()
         
-        # Prolonged yawn warning  
+        # Prolonged yawn warning (more conservative)
         if self.yawn_duration >= self.thresholds['prolonged_yawn']:
             self.create_warning(
                 'PROLONGED_YAWN',
@@ -160,63 +151,54 @@ class DrowsinessDetector(QMainWindow):
             )
             self.play_sound_in_thread()
         
-        # Frequent yawning warning
-        recent_yawns = self.get_recent_events(self.yawn_timestamps, 60)
+        # Frequent yawning warning (more conservative)
+        recent_yawns = self.get_recent_events(self.yawn_timestamps, 120)  # 2-minute window
         if recent_yawns >= self.thresholds['yawns_per_minute']:
             self.create_warning(
                 'FREQUENT_YAWNING',
                 'MEDIUM',
-                f'{recent_yawns} yawns in the last minute'
+                f'{recent_yawns} yawns in the last 2 minutes'
             )
         
-        # Abnormal blink pattern warning
-        recent_blinks = self.get_recent_events(self.blink_timestamps, 60)
-        if recent_blinks < self.thresholds['blinks_per_minute_low']:
-            self.create_warning(
-                'LOW_BLINK_RATE',
-                'LOW',
-                f'Only {recent_blinks} blinks in the last minute (possible staring)'
-            )
-        elif recent_blinks > self.thresholds['blinks_per_minute_high']:
-            self.create_warning(
-                'HIGH_BLINK_RATE', 
-                'LOW',
-                f'{recent_blinks} blinks in the last minute (possible fatigue)'
-            )
-        
-        # High drowsiness score warning
-        if self.drowsiness_score > 70:
+        # High drowsiness score warning (more conservative)
+        if self.drowsiness_score >= self.thresholds['high_score_alert']:
             self.create_warning(
                 'HIGH_DROWSINESS_SCORE',
                 'HIGH',
                 f'Overall drowsiness score: {int(self.drowsiness_score)}'
             )
+            self.play_sound_in_thread()
         
     def update_info(self):
-        if round(self.yawn_duration, 2) > 7.0:
-            # self.play_sound_in_thread()
-            self.alert_text = "<p style='color: orange; font-weight: bold;'>⚠️ Alert: Prolonged Yawn Detected!</p>"
+        self.alert_text = ""
+        
+        # Update alerts based on current thresholds
+        if round(self.yawn_duration, 2) > self.thresholds['prolonged_yawn']:
+            self.alert_text += "<p style='color: orange; font-weight: bold;'>⚠️ Alert: Prolonged Yawn Detected!</p>"
 
-        if round(self.microsleeps, 2) > 4.0:
-            # self.play_sound_in_thread()
-            self.alert_text = "<p style='color: red; font-weight: bold;'>⚠️ Alert: Prolonged Microsleep Detected!</p>"
+        if round(self.microsleeps, 2) > self.thresholds['prolonged_microsleep']:
+            self.alert_text += "<p style='color: red; font-weight: bold;'>⚠️ Alert: Prolonged Microsleep Detected!</p>"
 
+        if self.drowsiness_score > self.thresholds['high_score_alert']:
+            self.alert_text += "<p style='color: darkred; font-weight: bold;'>🚨 Critical: High Drowsiness Score!</p>"
 
         info_text = (
             f"<div style='font-family: Arial, sans-serif; color: #333;'>"
             f"<h2 style='text-align: center; color: #4CAF50;'>Drowsiness Detector</h2>"
             f"<hr style='border: 1px solid #4CAF50;'>"
-            f"{self.alert_text}"  # Display alert if it exists
+            f"{self.alert_text}"
             f"<p><b>👁️ Blinks:</b> {self.blinks}</p>"
             f"<p><b>💤 Microsleeps:</b> {round(self.microsleeps,2)} seconds</p>"
             f"<p><b>😮 Yawns:</b> {self.yawns}</p>"
             f"<p><b>⏳ Yawn Duration:</b> {round(self.yawn_duration,2)} seconds</p>"
-            f"<p><b>😪 Drowsiness Score:</b> {int(self.drowsiness_score)}/100</p>"  # NEW: Added drowsiness score
+            f"<p><b>😪 Drowsiness Score:</b> {int(self.drowsiness_score)}/100</p>"
             f"<hr style='border: 1px solid #4CAF50;'>"
+            f"<p style='font-size: 12px; color: gray;'>"
+            f"Alerts: >{self.thresholds['prolonged_microsleep']}s microsleep, >{self.thresholds['prolonged_yawn']}s yawn, >{self.thresholds['high_score_alert']} score"
+            f"</p>"
             f"</div>"
         )
         self.info_label.setText(info_text)
-
 
     def predict_eye(self, eye_frame, eye_state):
         results_eye = self.detecteye.predict(eye_frame)
@@ -252,7 +234,6 @@ class DrowsinessDetector(QMainWindow):
             self.yawn_state = "Yawn"
         elif class_id == 1 and confidences[max_confidence_index] > 0.50 :
             self.yawn_state = "No Yawn"
-                            
 
     def capture_frames(self):
         while not self.stop_event.is_set():
@@ -310,7 +291,6 @@ class DrowsinessDetector(QMainWindow):
                                 if not self.left_eye_still_closed and not self.right_eye_still_closed:
                                     self.left_eye_still_closed, self.right_eye_still_closed = True , True
                                     self.blinks += 1 
-                                    self.blink_timestamps.append(time.time())  # NEW: Track blink timestamp
                                 self.microsleeps += 45 / 1000
                             else:
                                 if self.left_eye_still_closed and self.right_eye_still_closed :
@@ -321,14 +301,14 @@ class DrowsinessDetector(QMainWindow):
                                 if not self.yawn_in_progress:
                                     self.yawn_in_progress = True
                                     self.yawns += 1  
-                                    self.yawn_timestamps.append(time.time())  # NEW: Track yawn timestamp
+                                    self.yawn_timestamps.append(time.time())
                                 self.yawn_duration += 45 / 1000
                             else:
                                 if self.yawn_in_progress:
                                     self.yawn_in_progress = False
                                     self.yawn_duration = 0
 
-                            # NEW: Calculate drowsiness score and check warnings
+                            # Calculate drowsiness score and check warnings
                             self.calculate_drowsiness_score()
                             self.check_warnings()
 
