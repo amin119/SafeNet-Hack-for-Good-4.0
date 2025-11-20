@@ -10,6 +10,7 @@ import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/driving_report_screen.dart';
+import 'screens/reports_list_screen.dart';
 import 'screens/data_management_screen.dart';
 import 'screens/privacy_policy_screen.dart';
 import 'screens/terms_of_service_screen.dart';
@@ -78,7 +79,8 @@ class SafeNetApp extends StatelessWidget {
         '/connect': (_) => const ConnectDeviceScreen(),
         '/history': (_) => const HistoryScreen(),
         '/settings': (_) => const SettingsScreen(),
-        '/reports': (_) => const DrivingReportScreen(),
+  '/reports': (ctx) => const DrivingReportScreen(),
+  '/reports_list': (ctx) => const ReportsListScreen(),
         '/alerts': (_) => const AlertCustomizationScreen(),
         '/data': (_) => const DataManagementScreen(),
         '/privacy': (_) => const PrivacyPolicyScreen(),

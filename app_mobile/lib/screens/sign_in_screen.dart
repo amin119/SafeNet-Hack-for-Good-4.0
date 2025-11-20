@@ -1,9 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+import '../services/settings_service.dart';
+
 // Navigation uses named routes defined in main.dart
 
-class SignInScreen extends StatelessWidget {
+class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _emailCtrl.text.trim();
+    final pass = _passwordCtrl.text;
+    if (email.isEmpty || pass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter email and password')));
+      return;
+    }
+    setState(() => _loading = true);
+    final auth = context.read<AuthService>();
+    final ok = await auth.signIn(email: email, password: pass);
+    // update settings service for display
+    try {
+      final s = context.read<SettingsService>();
+      s.setEmail(email);
+      s.setName(email.split('@').first);
+    } catch (_) {}
+    setState(() => _loading = false);
+    if (ok) {
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in failed')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,12 +125,14 @@ class SignInScreen extends StatelessWidget {
 
                   // Email field
                   _RoundedInput(
+                    controller: _emailCtrl,
                     hint: 'Email or Username',
                     icon: Icons.person_outline,
                   ),
                   const SizedBox(height: 16),
                   // Password field
                   _RoundedInput(
+                    controller: _passwordCtrl,
                     hint: 'Password',
                     icon: Icons.lock_outline,
                     obscure: true,
@@ -109,24 +156,23 @@ class SignInScreen extends StatelessWidget {
                       width: w * 0.86,
                       height: 64,
                       child: ElevatedButton(
-                        onPressed: () {
-                          // After successful sign-in replace navigation stack with HomeScreen
-                            Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
-                        },
+                        onPressed: _loading ? null : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFEF4444),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                           elevation: 18,
                 shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('Login', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
-                            const SizedBox(width: 12),
-                            const Icon(Icons.arrow_forward, size: 20),
-                          ],
-                        ),
+                        child: _loading
+                            ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('Login', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                                  const SizedBox(width: 12),
+                                  const Icon(Icons.arrow_forward, size: 20),
+                                ],
+                              ),
                       ),
                     ),
                   ),
@@ -168,11 +214,13 @@ class _RoundedInput extends StatelessWidget {
   final String hint;
   final IconData icon;
   final bool obscure;
-  const _RoundedInput({required this.hint, required this.icon, this.obscure = false});
+  final TextEditingController? controller;
+  const _RoundedInput({this.controller, required this.hint, required this.icon, this.obscure = false});
 
   @override
   Widget build(BuildContext context) {
     return TextField(
+      controller: controller,
       obscureText: obscure,
       style: GoogleFonts.inter(color: Colors.white),
       decoration: InputDecoration(

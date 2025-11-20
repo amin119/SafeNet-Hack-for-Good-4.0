@@ -290,11 +290,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             case 1:
               Navigator.of(context).pushNamed('/history');
               break;
+            case 2:
+              Navigator.of(context).pushNamed('/reports_list');
+              break;
             case 3:
               Navigator.of(context).pushNamed('/settings');
               break;
             default:
-              // Dashboard/Explore: no-op or implement navigation as needed
+              // Dashboard: stay on this screen
               break;
           }
         },

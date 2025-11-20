@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
+import '../services/settings_service.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -55,7 +56,13 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     if (ok) {
       if (!mounted) return;
-  Navigator.of(context).pushReplacementNamed('/profile');
+      // persist user info into SettingsService for immediate display in Settings
+      try {
+        final s = context.read<SettingsService>();
+        s.setEmail(email);
+        s.setName(email.split('@').first);
+      } catch (_) {}
+      Navigator.of(context).pushReplacementNamed('/profile');
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registration failed')));
