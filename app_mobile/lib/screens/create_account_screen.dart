@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import 'profile_setup_screen.dart';
 import 'sign_in_screen.dart';
@@ -20,7 +21,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   bool _obscure1 = true;
   bool _obscure2 = true;
   bool _agree = false;
-  final _auth = AuthService();
 
   @override
   void dispose() {
@@ -42,6 +42,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       );
 
   Future<void> _submit() async {
+    final auth = context.read<AuthService>();
     if (!_formKey.currentState!.validate()) return;
     if (!_agree) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You must accept the terms to continue.')));
@@ -51,12 +52,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
-    setState(() => _auth.isLoading = true);
-    final ok = await _auth.register(email: email, password: password);
-    setState(() => _auth.isLoading = false);
+    // Use provider-managed AuthService
+    final ok = await auth.register(email: email, password: password);
 
     if (ok) {
-      // navigate to profile setup (next step)
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ProfileSetupScreen()));
     } else {
@@ -179,14 +178,14 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         width: double.infinity,
                         height: 64,
                         child: ElevatedButton(
-                          onPressed: _auth.isLoading ? null : _submit,
+                          onPressed: context.watch<AuthService>().isLoading ? null : _submit,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEF4444),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             elevation: 12,
                           ),
-                          child: _auth.isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
+                          child: context.watch<AuthService>().isLoading
+                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                               : Text('Create Account', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
                         ),
                       ),

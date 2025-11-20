@@ -2,8 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'screens/get_started_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'package:provider/provider.dart';
+import 'services/auth_service.dart';
+import 'services/permissions_service.dart';
+import 'services/device_service.dart';
+import 'screens/connect_device_screen.dart';
 
-void main() => runApp(const SafeNetApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final auth = AuthService();
+  await auth.load();
+  final perms = PermissionsService();
+  await perms.load();
+  final deviceSvc = DeviceService();
+  await deviceSvc.load();
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthService>.value(value: auth),
+        ChangeNotifierProvider<PermissionsService>.value(value: perms),
+        ChangeNotifierProvider<DeviceService>.value(value: deviceSvc),
+      ],
+      child: const SafeNetApp(),
+    ),
+  );
+}
 
 class SafeNetApp extends StatelessWidget {
   const SafeNetApp({super.key});
@@ -22,6 +45,7 @@ class SafeNetApp extends StatelessWidget {
       home: const GetStartedScreen(),
       routes: {
         '/signin': (_) => const SignInScreen(),
+        '/connect': (_) => const ConnectDeviceScreen(),
       },
     );
   }

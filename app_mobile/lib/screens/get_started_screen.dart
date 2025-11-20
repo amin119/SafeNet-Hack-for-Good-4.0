@@ -2,7 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'sign_in_screen.dart';
-import 'profile_setup_screen.dart';
+import 'permissions_screen.dart';
 
 class GetStartedScreen extends StatelessWidget {
   const GetStartedScreen({super.key});
@@ -62,6 +62,8 @@ class GetStartedScreen extends StatelessWidget {
                               fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white)),
                     ],
                   ),
+
+                  const SizedBox(height: 12),
                   const Spacer(),
                   // main content
                   Column(
@@ -101,7 +103,7 @@ class GetStartedScreen extends StatelessWidget {
                               onPressed: () {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
+                                  MaterialPageRoute(builder: (_) => const PermissionsScreen()),
                                 );
                               },
                               style: ElevatedButton.styleFrom(
