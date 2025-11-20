@@ -118,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
                           const Icon(Icons.chevron_right, color: Color(0xFF9AA3B2)),
                         ],
                       ),
-                      onTap: () {},
+                      onTap: () => Navigator.of(context).pushNamed('/alerts'),
                     ),
                     const Divider(color: Color(0xFF1F2933)),
                     Padding(
