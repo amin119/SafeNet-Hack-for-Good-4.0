@@ -2,6 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'screens/get_started_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/create_account_screen.dart';
+import 'screens/forgot_password_screen.dart';
+import 'screens/permissions_screen.dart';
+import 'screens/profile_setup_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/history_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/driving_report_screen.dart';
+import 'screens/data_management_screen.dart';
+import 'screens/privacy_policy_screen.dart';
+import 'screens/terms_of_service_screen.dart';
 import 'package:provider/provider.dart';
 import 'services/auth_service.dart';
 import 'services/permissions_service.dart';
@@ -57,9 +68,22 @@ class SafeNetApp extends StatelessWidget {
       theme: theme,
       home: const GetStartedScreen(),
       routes: {
+        '/getstarted': (_) => const GetStartedScreen(),
         '/signin': (_) => const SignInScreen(),
+        '/create': (_) => const CreateAccountScreen(),
+        '/forgot': (_) => const ForgotPasswordScreen(),
+        '/permissions': (_) => const PermissionsScreen(),
+        '/profile': (_) => const ProfileSetupScreen(),
+        '/home': (_) => const HomeScreen(),
         '/connect': (_) => const ConnectDeviceScreen(),
-          '/alerts': (_) => const AlertCustomizationScreen(),
+        '/history': (_) => const HistoryScreen(),
+        '/settings': (_) => const SettingsScreen(),
+        '/reports': (_) => const DrivingReportScreen(),
+        '/alerts': (_) => const AlertCustomizationScreen(),
+        '/data': (_) => const DataManagementScreen(),
+        '/privacy': (_) => const PrivacyPolicyScreen(),
+        '/terms': (_) => const TermsOfServiceScreen(),
+        '/manual_connect': (_) => const Scaffold(body: Center(child: Text('Manual connect flow (TODO)'))),
       },
     );
   }

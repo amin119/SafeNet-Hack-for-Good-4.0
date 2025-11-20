@@ -1,8 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'sign_in_screen.dart';
-import 'permissions_screen.dart';
+// Uses named routes defined in main.dart
 
 class GetStartedScreen extends StatelessWidget {
   const GetStartedScreen({super.key});
@@ -101,10 +100,7 @@ class GetStartedScreen extends StatelessWidget {
                             height: 64,
                             child: ElevatedButton(
                               onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const PermissionsScreen()),
-                                );
+                                Navigator.of(context).pushNamed('/permissions');
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFFEF4444),
@@ -131,10 +127,7 @@ class GetStartedScreen extends StatelessWidget {
                       const SizedBox(height: 18),
                       TextButton(
                         onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const SignInScreen()),
-                          );
+                          Navigator.of(context).pushNamed('/signin');
                         },
                         child: Text.rich(
                           TextSpan(

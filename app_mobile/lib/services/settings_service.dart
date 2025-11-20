@@ -12,6 +12,7 @@ class SettingsService extends ChangeNotifier {
 
   // Theme preference: true = dark, false = light
   bool isDark = true;
+  String locale = 'en';
 
   double volume = 0.5;
   int alertTypes = 5;
@@ -29,6 +30,7 @@ class SettingsService extends ChangeNotifier {
     volume = p.getDouble('volume') ?? volume;
     alertTypes = p.getInt('alertTypes') ?? alertTypes;
     isDark = p.getBool('isDark') ?? isDark;
+    locale = p.getString('locale') ?? locale;
     notifyListeners();
   }
 
@@ -45,6 +47,11 @@ class SettingsService extends ChangeNotifier {
   Future<void> _saveInt(String key, int value) async {
     final p = await SharedPreferences.getInstance();
     await p.setInt(key, value);
+  }
+
+  Future<void> _saveString(String key, String value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(key, value);
   }
 
   void setInCarCamera(bool v) {
@@ -74,6 +81,24 @@ class SettingsService extends ChangeNotifier {
   void setIsDark(bool v) {
     isDark = v;
     _saveBool('isDark', v);
+    notifyListeners();
+  }
+
+  void setName(String v) {
+    name = v;
+    _saveString('name', v);
+    notifyListeners();
+  }
+
+  void setEmail(String v) {
+    email = v;
+    _saveString('email', v);
+    notifyListeners();
+  }
+
+  void setLocale(String v) {
+    locale = v;
+    _saveString('locale', v);
     notifyListeners();
   }
 

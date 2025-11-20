@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'create_account_screen.dart';
-import 'home_screen.dart';
+// Navigation uses named routes defined in main.dart
 
 class SignInScreen extends StatelessWidget {
   const SignInScreen({super.key});
@@ -95,7 +94,9 @@ class SignInScreen extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        Navigator.of(context).pushNamed('/forgot');
+                      },
                       child: Text('Forgot Password?',
                           style: GoogleFonts.inter(
                               color: Colors.white, fontWeight: FontWeight.w600)),
@@ -110,10 +111,7 @@ class SignInScreen extends StatelessWidget {
                       child: ElevatedButton(
                         onPressed: () {
                           // After successful sign-in replace navigation stack with HomeScreen
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(builder: (_) => const HomeScreen()),
-                            (route) => false,
-                          );
+                            Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFEF4444),
@@ -136,10 +134,7 @@ class SignInScreen extends StatelessWidget {
                   Center(
                     child: TextButton(
                       onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CreateAccountScreen()),
-                        );
+                        Navigator.of(context).pushNamed('/create');
                       },
                       child: Text.rich(
                         TextSpan(
