@@ -49,9 +49,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     String timeLabel;
     final age = DateTime.now().difference(a.timestamp);
-    if (age.inMinutes < 60) timeLabel = '${age.inMinutes} min ago';
-    else if (age.inHours < 24) timeLabel = '${age.inHours} hours ago';
-    else timeLabel = '${age.inDays} days ago';
+    if (age.inMinutes < 60) {
+      timeLabel = '${age.inMinutes} min ago';
+    } else if (age.inHours < 24) {
+      timeLabel = '${age.inHours} hours ago';
+    } else {
+      timeLabel = '${age.inDays} days ago';
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),

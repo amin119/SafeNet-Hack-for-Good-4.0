@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'create_account_screen.dart';
@@ -120,7 +119,7 @@ class SignInScreen extends StatelessWidget {
                           backgroundColor: const Color(0xFFEF4444),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                           elevation: 18,
-                          shadowColor: const Color(0xFFEF4444).withOpacity(0.45),
+                shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -174,8 +173,7 @@ class _RoundedInput extends StatelessWidget {
   final String hint;
   final IconData icon;
   final bool obscure;
-  const _RoundedInput(
-      {super.key, required this.hint, required this.icon, this.obscure = false});
+  const _RoundedInput({required this.hint, required this.icon, this.obscure = false});
 
   @override
   Widget build(BuildContext context) {

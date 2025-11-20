@@ -112,7 +112,7 @@ class GetStartedScreen extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 elevation: 18,
-                                shadowColor: const Color(0xFFEF4444).withOpacity(0.45),
+                                shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -169,7 +169,7 @@ class GetStartedScreen extends StatelessWidget {
 
 class _Ripple extends StatefulWidget {
   final Duration delay;
-  const _Ripple({super.key, required this.delay});
+  const _Ripple({required this.delay});
 
   @override
   State<_Ripple> createState() => _RippleState();
@@ -211,7 +211,7 @@ class _RippleState extends State<_Ripple> with SingleTickerProviderStateMixin {
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFEF4444).withOpacity(opacity), width: 2),
+                border: Border.all(color: Color.fromRGBO(239, 68, 68, opacity), width: 2),
               ),
             ),
           ),

@@ -199,7 +199,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 trailing: Switch.adaptive(
                   value: _shareLocation,
                   onChanged: (v) => setState(() => _shareLocation = v),
-                  activeColor: const Color(0xFFEF4444),
+                  thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? const Color(0xFFEF4444) : null),
+                  trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? const Color.fromRGBO(239, 68, 68, 0.4) : null),
                 ),
               ),
 
@@ -210,7 +211,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 trailing: Switch.adaptive(
                   value: _shareCrash,
                   onChanged: (v) => setState(() => _shareCrash = v),
-                  activeColor: const Color(0xFFEF4444),
+                  thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? const Color(0xFFEF4444) : null),
+                  trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? const Color.fromRGBO(239, 68, 68, 0.4) : null),
                 ),
               ),
 
@@ -241,7 +243,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       backgroundColor: const Color(0xFFEF4444),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 10,
-                      shadowColor: const Color(0xFFEF4444).withOpacity(0.45),
+                      shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
                     ),
                     child: Text('Save and Continue', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
                   ),

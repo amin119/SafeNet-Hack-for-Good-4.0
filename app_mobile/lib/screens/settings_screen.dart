@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/settings_service.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({Key? key}) : super(key: key);
+  const SettingsScreen({super.key});
 
   Widget _sectionTitle(String text) {
     return Padding(
@@ -79,8 +79,8 @@ class SettingsScreen extends StatelessWidget {
                       subtitle: Text(s.inCarCamera ? 'Connected' : 'Disconnected', style: TextStyle(color: s.inCarCamera ? Colors.red[300] : Color(0xFF9AA3B2))),
                       trailing: Switch(
                         value: s.inCarCamera,
-                        activeColor: Colors.white,
-                        activeTrackColor: Colors.red,
+                        thumbColor: WidgetStateProperty.all(Colors.white),
+                        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.red : null),
                         onChanged: s.setInCarCamera,
                       ),
                     ),
@@ -132,13 +132,18 @@ class SettingsScreen extends StatelessWidget {
                             children: [
                               const Icon(Icons.volume_down, color: Color(0xFF9AA3B2)),
                               Expanded(
-                                child: Slider(
-                                  value: s.volume,
-                                  min: 0.0,
-                                  max: 1.0,
-                                  activeColor: Colors.red,
-                                  inactiveColor: Colors.grey,
-                                  onChanged: s.setVolume,
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    activeTrackColor: Colors.red,
+                                    inactiveTrackColor: Colors.grey,
+                                    thumbColor: Colors.red,
+                                  ),
+                                  child: Slider.adaptive(
+                                    value: s.volume,
+                                    min: 0.0,
+                                    max: 1.0,
+                                    onChanged: s.setVolume,
+                                  ),
                                 ),
                               ),
                               const Icon(Icons.volume_up, color: Color(0xFF9AA3B2)),
@@ -158,6 +163,19 @@ class SettingsScreen extends StatelessWidget {
               ),
 
               _sectionTitle('Privacy & Data'),
+              _sectionTitle('Appearance'),
+              _card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Dark Mode', style: textStyle),
+                      subtitle: Text('Toggle app theme between dark and light.', style: subText),
+                      trailing: Switch(value: s.isDark, onChanged: s.setIsDark),
+                    ),
+                  ],
+                ),
+              ),
               _card(
                 child: Column(
                   children: [

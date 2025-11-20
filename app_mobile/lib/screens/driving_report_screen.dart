@@ -184,7 +184,13 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
           subtitle: Text('${fmt.format(t.date)} • ${t.duration.inMinutes} min', style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))),
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: scoreColor.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: Color.fromARGB(
+          (0.12 * 255).round(),
+          (scoreColor.r * 255.0).round(),
+          (scoreColor.g * 255.0).round(),
+          (scoreColor.b * 255.0).round()),
+        borderRadius: BorderRadius.circular(10)),
             child: Text('${t.score}', style: GoogleFonts.inter(color: scoreColor, fontWeight: FontWeight.w800)),
           ),
           onTap: () {

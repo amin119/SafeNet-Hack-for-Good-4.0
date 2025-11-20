@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class PermissionsService extends ChangeNotifier {
   bool location = false;
@@ -48,11 +49,29 @@ class PermissionsService extends ChangeNotifier {
   }
 
   /// Mock method that 'requests' all permissions and persists true for each.
+  /// Request platform permissions for location/camera/microphone/notifications.
+  /// Falls back to saving the user's choices as persisted flags.
   Future<void> requestAll() async {
-    // In a real app you'd call the platform permissions API.
-    await setLocation(true);
-    await setCamera(true);
-    await setMicrophone(true);
-    await setNotifications(true);
+    // Request location
+    final locStatus = await Permission.locationWhenInUse.request();
+    await setLocation(locStatus.isGranted);
+
+    // Request camera
+    final camStatus = await Permission.camera.request();
+    await setCamera(camStatus.isGranted);
+
+    // Request microphone
+    final micStatus = await Permission.microphone.request();
+    await setMicrophone(micStatus.isGranted);
+
+    // Request notifications (supported platform-dependant)
+    PermissionStatus notifStatus;
+    try {
+      notifStatus = await Permission.notification.request();
+    } catch (e) {
+      // Some platforms don't support notification permission via permission_handler; treat as granted if app-level notifications allowed
+      notifStatus = PermissionStatus.granted;
+    }
+    await setNotifications(notifStatus.isGranted);
   }
 }

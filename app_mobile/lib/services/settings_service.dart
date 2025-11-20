@@ -10,6 +10,9 @@ class SettingsService extends ChangeNotifier {
   bool hapticFeedback = true;
   bool locationSharing = true;
 
+  // Theme preference: true = dark, false = light
+  bool isDark = true;
+
   double volume = 0.5;
   int alertTypes = 5;
 
@@ -25,6 +28,7 @@ class SettingsService extends ChangeNotifier {
     locationSharing = p.getBool('locationSharing') ?? locationSharing;
     volume = p.getDouble('volume') ?? volume;
     alertTypes = p.getInt('alertTypes') ?? alertTypes;
+    isDark = p.getBool('isDark') ?? isDark;
     notifyListeners();
   }
 
@@ -64,6 +68,12 @@ class SettingsService extends ChangeNotifier {
   void setLocationSharing(bool v) {
     locationSharing = v;
     _saveBool('locationSharing', v);
+    notifyListeners();
+  }
+
+  void setIsDark(bool v) {
+    isDark = v;
+    _saveBool('isDark', v);
     notifyListeners();
   }
 

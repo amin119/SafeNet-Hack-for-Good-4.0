@@ -95,7 +95,7 @@ class PermissionsScreen extends StatelessWidget {
                     backgroundColor: const Color(0xFFEF4444),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                     elevation: 18,
-                    shadowColor: const Color(0xFFEF4444).withOpacity(0.35),
+                      shadowColor: const Color.fromRGBO(239, 68, 68, 0.35),
                   ),
                   child: Text('Enable Permissions', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),

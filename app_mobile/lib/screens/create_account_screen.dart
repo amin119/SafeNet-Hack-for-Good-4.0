@@ -152,7 +152,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Checkbox(value: _agree, onChanged: (v) => setState(() => _agree = v ?? false), activeColor: const Color(0xFFEF4444)),
+                        Checkbox(
+                          value: _agree,
+                          onChanged: (v) => setState(() => _agree = v ?? false),
+                          fillColor: WidgetStateProperty.all(const Color(0xFFEF4444)),
+                        ),
                         Expanded(
                           child: RichText(
                             text: TextSpan(children: [

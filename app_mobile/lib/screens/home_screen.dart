@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +5,8 @@ import '../services/alert_service.dart';
 import '../models/alert_item.dart';
 import 'history_screen.dart';
 import 'profile_setup_screen.dart';
+import 'settings_screen.dart';
+import 'driving_report_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -125,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE22323).withOpacity(opacity), width: 2),
+                border: Border.all(color: Color.fromRGBO(226, 35, 35, opacity), width: 2),
               ),
             );
           },
@@ -136,8 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final active = svc.activeAlerts;
-    final w = MediaQuery.of(context).size.width;
+  final active = svc.activeAlerts;
     return Scaffold(
       backgroundColor: const Color(0xFF071226),
       drawer: Drawer(
@@ -165,7 +165,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ListTile(
               leading: const Icon(Icons.settings, color: Colors.white),
               title: Text('Settings', style: GoogleFonts.inter(color: Colors.white)),
-              onTap: () => Navigator.pop(context),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.report, color: Colors.white),
+              title: Text('Driving Report', style: GoogleFonts.inter(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const DrivingReportScreen()));
+              },
             ),
           ],
         ),
@@ -269,7 +280,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               }),
               const SizedBox(width: 56),
               _navItem(Icons.explore, 'Explore', false, () {}),
-              _navItem(Icons.settings, 'Settings', false, () {}),
+              _navItem(Icons.settings, 'Settings', false, () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              }),
             ],
           ),
         ),

@@ -150,9 +150,9 @@ class ConnectDeviceScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: Text('INSTRUCTIONS', style: GoogleFonts.inter(color: const Color(0xFF94A0B6), fontWeight: FontWeight.w700))),
               const SizedBox(height: 8),
-              _instructionItem(1, 'Power on your In-Car Camera. Look for a blinking blue light indicating it\'s ready to pair.'),
+              _instructionItem(1, "Power on your In-Car Camera. Look for a blinking blue light indicating it's ready to pair."),
               _instructionItem(2, 'Keep your phone close to the camera. The app will automatically detect it within 30 seconds.'),
-              _instructionItem(3, 'Once detected, tap \"Connect\" on the prompt that appears on your screen to finalize the setup.'),
+              _instructionItem(3, 'Once detected, tap Connect on the prompt that appears on your screen to finalize the setup.'),
 
               const SizedBox(height: 10),
               SizedBox(

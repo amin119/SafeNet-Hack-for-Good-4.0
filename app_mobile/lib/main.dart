@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'services/auth_service.dart';
 import 'services/permissions_service.dart';
 import 'services/device_service.dart';
+import 'services/settings_service.dart';
 import 'screens/connect_device_screen.dart';
 import 'services/alert_settings_service.dart';
 import 'screens/alert_customization_screen.dart';
@@ -20,6 +21,8 @@ Future<void> main() async {
   await deviceSvc.load();
   final alerts = AlertSettingsService();
   await alerts.load();
+  final settings = SettingsService();
+  await settings.load();
   runApp(
     MultiProvider(
       providers: [
@@ -27,6 +30,7 @@ Future<void> main() async {
         ChangeNotifierProvider<PermissionsService>.value(value: perms),
         ChangeNotifierProvider<DeviceService>.value(value: deviceSvc),
         ChangeNotifierProvider<AlertSettingsService>.value(value: alerts),
+        ChangeNotifierProvider<SettingsService>.value(value: settings),
       ],
       child: const SafeNetApp(),
     ),
@@ -38,15 +42,19 @@ class SafeNetApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsService>();
+    final theme = settings.isDark ? ThemeData.dark().copyWith(
+      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+      scaffoldBackgroundColor: const Color(0xFF0D122B),
+    ) : ThemeData.light().copyWith(
+      textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
+      scaffoldBackgroundColor: Colors.white,
+    );
+
     return MaterialApp(
       title: 'SafeNet',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFF0D122B),
-      ),
+      theme: theme,
       home: const GetStartedScreen(),
       routes: {
         '/signin': (_) => const SignInScreen(),
