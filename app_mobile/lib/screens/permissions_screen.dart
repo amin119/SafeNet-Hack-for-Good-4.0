@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/permissions_service.dart';
-import 'profile_setup_screen.dart';
 
 class PermissionsScreen extends StatelessWidget {
   const PermissionsScreen({super.key});
@@ -89,7 +88,7 @@ class PermissionsScreen extends StatelessWidget {
                     await perms.requestAll();
                     // after enabling, proceed to next step (Profile Setup)
                     if (!context.mounted) return;
-                    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ProfileSetupScreen()));
+                    Navigator.of(context).pushReplacementNamed('/profile');
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEF4444),

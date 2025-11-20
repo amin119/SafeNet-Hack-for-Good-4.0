@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
 import '../models/alert_item.dart';
-import 'history_screen.dart';
-import 'profile_setup_screen.dart';
-import 'settings_screen.dart';
-import 'driving_report_screen.dart';
+import 'package:provider/provider.dart';
+import '../services/permissions_service.dart';
+import '../widgets/bottom_nav_bar.dart';
+// Navigation uses named routes from main.dart; keep imports minimal
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -44,7 +44,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _startStopDriving() {
-    svc.setDriving(!svc.isDriving);
+    // Request permissions first and then toggle driving
+    final perms = context.read<PermissionsService>();
+    perms.requestAll().then((_) {
+      if (!mounted) return;
+      if (!perms.camera || !perms.location) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera and location permissions are required to start monitoring.')));
+        return;
+      }
+      svc.setDriving(!svc.isDriving);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? 'Monitoring started (simulated)' : 'Monitoring stopped')));
+    });
   }
 
   void _dismiss(AlertItem a) {
@@ -151,7 +161,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               title: Text('Profile', style: GoogleFonts.inter(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileSetupScreen()));
+                Navigator.of(context).pushNamed('/profile');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.bluetooth, color: Colors.white),
+              title: Text('Connect Device', style: GoogleFonts.inter(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).pushNamed('/connect');
               },
             ),
             ListTile(
@@ -159,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               title: Text('History', style: GoogleFonts.inter(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
+                Navigator.of(context).pushNamed('/history');
               },
             ),
             ListTile(
@@ -167,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               title: Text('Settings', style: GoogleFonts.inter(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                Navigator.of(context).pushNamed('/settings');
               },
             ),
             ListTile(
@@ -175,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               title: Text('Driving Report', style: GoogleFonts.inter(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const DrivingReportScreen()));
+                Navigator.of(context).pushNamed('/reports');
               },
             ),
           ],
@@ -220,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 if (active.isNotEmpty) _activeAlertCard(active.first) else _noAlertsCard(),
 
                 const SizedBox(height: 12),
-                const Spacer(),
+                const SizedBox(height: 12),
 
                 // driving CTA
                 Column(
@@ -265,27 +283,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ],
         ),
       ),
-      bottomNavigationBar: BottomAppBar(
-        color: const Color(0x112B3A51),
-        elevation: 0,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          height: 88,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _navItem(Icons.grid_view, 'Dashboard', true, () {}),
-              _navItem(Icons.history, 'History', false, () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
-              }),
-              const SizedBox(width: 56),
-              _navItem(Icons.explore, 'Explore', false, () {}),
-              _navItem(Icons.settings, 'Settings', false, () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
-              }),
-            ],
-          ),
-        ),
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: 0,
+        onTap: (i) {
+          switch (i) {
+            case 1:
+              Navigator.of(context).pushNamed('/history');
+              break;
+            case 2:
+              Navigator.of(context).pushNamed('/reports_list');
+              break;
+            case 3:
+              Navigator.of(context).pushNamed('/settings');
+              break;
+            default:
+              // Dashboard: stay on this screen
+              break;
+          }
+        },
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
@@ -301,19 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _navItem(IconData icon, String label, bool active, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: active ? const Color(0xFFE22323) : const Color(0xFF94A0B6)),
-          const SizedBox(height: 6),
-          Text(label, style: GoogleFonts.inter(color: active ? const Color(0xFFE22323) : const Color(0xFF94A0B6))),
-        ],
-      ),
-    );
-  }
+  // Nav items are now provided by the shared BottomNavBar widget.
 
   static Widget _topCircleIcon(IconData icon, Color color) {
     return Container(

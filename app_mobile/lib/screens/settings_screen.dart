@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/settings_service.dart';
+import '../services/auth_service.dart';
+// Navigation uses named routes defined in main.dart
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -30,7 +32,8 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = Provider.of<SettingsService>(context);
+  final s = Provider.of<SettingsService>(context);
+  final auth = Provider.of<AuthService>(context);
     final textStyle = const TextStyle(color: Colors.white, fontSize: 16);
     final subText = const TextStyle(color: Color(0xFF9AA3B2), fontSize: 13);
 
@@ -59,7 +62,7 @@ class SettingsScreen extends StatelessWidget {
                     child: const Icon(Icons.directions_car, color: Colors.white),
                   ),
                   title: Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                  subtitle: Text(s.email, style: subText),
+                  subtitle: Text(auth.userEmail ?? s.email, style: subText),
                   trailing: const Icon(Icons.chevron_right, color: Color(0xFF9AA3B2)),
                 ),
               ),
@@ -173,6 +176,24 @@ class SettingsScreen extends StatelessWidget {
                       subtitle: Text('Toggle app theme between dark and light.', style: subText),
                       trailing: Switch(value: s.isDark, onChanged: s.setIsDark),
                     ),
+                    const Divider(color: Color(0xFF1F2933)),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Language', style: textStyle),
+                      subtitle: Text(s.locale == 'en' ? 'English' : 'Français', style: subText),
+                      trailing: DropdownButton<String>(
+                        value: s.locale,
+                        dropdownColor: const Color(0xFF0F1720),
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 'en', child: Text('English')),
+                          DropdownMenuItem(value: 'fr', child: Text('Français')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) s.setLocale(v);
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -190,21 +211,21 @@ class SettingsScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       title: Text('Data Management', style: textStyle),
                       trailing: const Icon(Icons.chevron_right, color: Color(0xFF9AA3B2)),
-                      onTap: () {},
+                      onTap: () => Navigator.of(context).pushNamed('/data'),
                     ),
                     const Divider(color: Color(0xFF1F2933)),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text('Privacy Policy', style: textStyle),
                       trailing: const Icon(Icons.open_in_new, color: Color(0xFF9AA3B2)),
-                      onTap: () {},
+                      onTap: () => Navigator.of(context).pushNamed('/privacy'),
                     ),
                     const Divider(color: Color(0xFF1F2933)),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text('Terms of Service', style: textStyle),
                       trailing: const Icon(Icons.open_in_new, color: Color(0xFF9AA3B2)),
-                      onTap: () {},
+                      onTap: () => Navigator.of(context).pushNamed('/terms'),
                     ),
                   ],
                 ),
@@ -213,8 +234,11 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 18),
 
               TextButton(
-                onPressed: () {
-                  s.logout();
+                onPressed: () async {
+                  // Sign out via AuthService and return to Get Started
+                  await auth.signOut();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushNamedAndRemoveUntil('/getstarted', (r) => false);
                 },
                 child: const Text('Log Out', style: TextStyle(color: Color(0xFFE85B57), fontSize: 16)),
               ),

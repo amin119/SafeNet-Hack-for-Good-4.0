@@ -5,18 +5,31 @@ import '../models/driving_report.dart';
 import 'package:intl/intl.dart';
 
 class DrivingReportScreen extends StatefulWidget {
-  const DrivingReportScreen({super.key});
+  final String? period;
+  const DrivingReportScreen({super.key, this.period});
   @override
   State<DrivingReportScreen> createState() => _DrivingReportScreenState();
 }
 
 class _DrivingReportScreenState extends State<DrivingReportScreen> {
   late Future<DrivingReport> _reportFut;
+  String _currentPeriod = '7d';
 
   @override
   void initState() {
     super.initState();
-    _reportFut = ReportService.instance.fetchReport();
+    // default
+    _reportFut = ReportService.instance.fetchReport(period: _currentPeriod);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map && args['period'] is String) {
+      _currentPeriod = args['period'];
+      _reportFut = ReportService.instance.fetchReport(period: _currentPeriod);
+    }
   }
 
   Color _scoreColor(int score) {
@@ -63,11 +76,11 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // period chips
               Row(children: [
-                _periodChip('Last 7 Days', true),
+                GestureDetector(onTap: () => _setPeriod('7d'), child: _periodChip('Last 7 Days', _currentPeriod == '7d')),
                 const SizedBox(width: 8),
-                _periodChip('This Month', false),
+                GestureDetector(onTap: () => _setPeriod('month'), child: _periodChip('This Month', _currentPeriod == 'month')),
                 const SizedBox(width: 8),
-                _periodChip('All Time', false),
+                GestureDetector(onTap: () => _setPeriod('all'), child: _periodChip('All Time', _currentPeriod == 'all')),
               ]),
               const SizedBox(height: 16),
 
@@ -148,6 +161,13 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
       ),
       child: Text(label, style: GoogleFonts.inter(color: active ? Colors.white : const Color(0xFF9FAEC3), fontWeight: FontWeight.w600)),
     );
+  }
+
+  void _setPeriod(String p) {
+    setState(() {
+      _currentPeriod = p;
+      _reportFut = ReportService.instance.fetchReport(period: _currentPeriod);
+    });
   }
 
   Widget _scoreCircle(int score, Color ringColor) {

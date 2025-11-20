@@ -39,6 +39,23 @@ class AuthService extends ChangeNotifier {
     return true;
   }
 
+  /// Simple sign-in that persists the email and user id locally. Returns true on success.
+  Future<bool> signIn({required String email, required String password}) async {
+    isLoading = true;
+    notifyListeners();
+    await Future.delayed(const Duration(milliseconds: 600));
+    final prefs = await SharedPreferences.getInstance();
+    // if a user id doesn't exist yet, create one
+    final id = prefs.getString('user_id') ?? const Uuid().v4();
+    await prefs.setString('user_email', email);
+    await prefs.setString('user_id', id);
+    userEmail = email;
+    userId = id;
+    isLoading = false;
+    notifyListeners();
+    return true;
+  }
+
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('user_email');

@@ -160,8 +160,8 @@ class ConnectDeviceScreen extends StatelessWidget {
                 height: 56,
                 child: ElevatedButton(
                   onPressed: () {
-                    // manual connect placeholder
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(body: Center(child: Text('Manual connect flow (TODO)')))));
+                    // manual connect placeholder (named route)
+                    Navigator.of(context).pushNamed('/manual_connect');
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   child: Text('Connect Manually', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),

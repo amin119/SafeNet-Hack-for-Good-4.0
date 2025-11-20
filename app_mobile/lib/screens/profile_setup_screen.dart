@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'home_screen.dart';
+import 'package:provider/provider.dart';
+import '../services/settings_service.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -233,11 +234,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   height: 56,
                   child: ElevatedButton(
                     onPressed: () {
-                      // Save profile data (TODO) then navigate to Home and clear stack
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const HomeScreen()),
-                        (route) => false,
-                      );
+                      // Save profile data into SettingsService then navigate to Home
+                      final settings = context.read<SettingsService>();
+                      if (_fullNameCtrl.text.trim().isNotEmpty) settings.setName(_fullNameCtrl.text.trim());
+                      if (_emailCtrl.text.trim().isNotEmpty) settings.setEmail(_emailCtrl.text.trim());
+
+                      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEF4444),

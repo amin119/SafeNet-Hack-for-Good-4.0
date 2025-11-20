@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
-import 'profile_setup_screen.dart';
-import 'sign_in_screen.dart';
+import '../services/settings_service.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -57,7 +56,13 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     if (ok) {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ProfileSetupScreen()));
+      // persist user info into SettingsService for immediate display in Settings
+      try {
+        final s = context.read<SettingsService>();
+        s.setEmail(email);
+        s.setName(email.split('@').first);
+      } catch (_) {}
+      Navigator.of(context).pushReplacementNamed('/profile');
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registration failed')));
@@ -199,7 +204,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     Center(
                       child: TextButton(
                         onPressed: () {
-                          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SignInScreen()));
+                          Navigator.of(context).pushReplacementNamed('/signin');
                         },
                         child: Text.rich(TextSpan(text: 'Already have an account? ', style: GoogleFonts.inter(color: const Color(0xFF94A0B6)), children: [TextSpan(text: 'Log in', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700))])),
                       ),
