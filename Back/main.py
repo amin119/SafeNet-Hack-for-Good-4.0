@@ -113,6 +113,8 @@ from routers.settings import router as settings_router
 app.include_router(settings_router)
 from routers.auth import router as auth_router
 app.include_router(auth_router)
+from routers.users import router as users_router
+app.include_router(users_router)
 
 
 @app.post("/api/v1/devices/{device_id}/config")

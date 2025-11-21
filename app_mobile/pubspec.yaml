@@ -31,6 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   provider: ^6.0.5
+  http: ^0.13.6
   shared_preferences: ^2.2.0
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -39,6 +40,10 @@ dependencies:
   uuid: ^3.0.6
   intl: ^0.18.1
   permission_handler: ^11.3.1
+  flutter_local_notifications: ^18.0.1
+  # Optional: for push notifications (FCM) you can add these and follow setup steps
+  # firebase_core: ^2.10.0
+  # firebase_messaging: ^14.6.0
 
 dev_dependencies:
   flutter_test:

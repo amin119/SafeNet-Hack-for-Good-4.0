@@ -15,6 +15,7 @@ import 'screens/data_management_screen.dart';
 import 'screens/privacy_policy_screen.dart';
 import 'screens/terms_of_service_screen.dart';
 import 'package:provider/provider.dart';
+import 'services/notification_service.dart';
 import 'services/auth_service.dart';
 import 'services/permissions_service.dart';
 import 'services/device_service.dart';
@@ -25,6 +26,9 @@ import 'screens/alert_customization_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  // Initialize local notification service (uses navigatorKey to handle taps)
+  await NotificationService().init(navigatorKey);
   final auth = AuthService();
   await auth.load();
   final perms = PermissionsService();
@@ -38,34 +42,127 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AuthService>.value(value: auth),
-        ChangeNotifierProvider<PermissionsService>.value(value: perms),
-        ChangeNotifierProvider<DeviceService>.value(value: deviceSvc),
-        ChangeNotifierProvider<AlertSettingsService>.value(value: alerts),
-        ChangeNotifierProvider<SettingsService>.value(value: settings),
+        // Use create with already-initialized instances to ensure Provider lifecycle
+        ChangeNotifierProvider<AuthService>(create: (_) => auth),
+        ChangeNotifierProvider<PermissionsService>(create: (_) => perms),
+        ChangeNotifierProvider<DeviceService>(create: (_) => deviceSvc),
+        ChangeNotifierProvider<AlertSettingsService>(create: (_) => alerts),
+        ChangeNotifierProvider<SettingsService>(create: (_) => settings),
       ],
-      child: const SafeNetApp(),
+      child: SafeNetApp(navigatorKey: navigatorKey),
     ),
   );
 }
 
 class SafeNetApp extends StatelessWidget {
-  const SafeNetApp({super.key});
+  final GlobalKey<NavigatorState>? navigatorKey;
+  const SafeNetApp({super.key, this.navigatorKey});
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
-    final theme = settings.isDark ? ThemeData.dark().copyWith(
-      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-      scaffoldBackgroundColor: const Color(0xFF0D122B),
-    ) : ThemeData.light().copyWith(
-      textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
-      scaffoldBackgroundColor: Colors.white,
+    // SafeNet color palette
+  const darkPrimary = Color(0xFF0A0E2A);
+  const darkCard = Color(0xFF1A1F4C);
+  const accentRed = Color(0xFFE53935);
+  const textPrimaryLight = Color(0xFFFFFFFF);
+
+  const lightPrimary = Color(0xFFF5F5F5);
+  const lightCard = Color(0xFFFFFFFF);
+  const textPrimaryDark = Color(0xFF1A1F4C);
+
+    final ThemeData darkTheme = ThemeData(
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.dark(
+        primary: accentRed,
+        surface: darkCard,
+        onPrimary: textPrimaryLight,
+        onSurface: textPrimaryLight,
+      ),
+      scaffoldBackgroundColor: darkPrimary,
+      cardColor: darkCard,
+      primaryColor: accentRed,
+      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: textPrimaryLight,
+        displayColor: textPrimaryLight,
+      ),
+      // Buttons should have strong contrast when using accent (red) background
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accentRed,
+          foregroundColor: accentRed.computeLuminance() > 0.5 ? Colors.black : textPrimaryLight,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+      // Iconography in dark mode should be visible (white)
+      iconTheme: IconThemeData(color: textPrimaryLight),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: IconThemeData(color: textPrimaryLight),
+        centerTitle: true,
+        titleTextStyle: TextStyle(color: textPrimaryLight, fontSize: 18, fontWeight: FontWeight.w700, fontFamily: GoogleFonts.inter().fontFamily),
+      ),
+      // Bottom navigation should use accentRed for the selected state
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: darkPrimary,
+        selectedItemColor: accentRed,
+  unselectedItemColor: textPrimaryLight.withAlpha((0.75 * 255).round()),
+        selectedIconTheme: IconThemeData(color: accentRed),
+  unselectedIconTheme: IconThemeData(color: textPrimaryLight.withAlpha((0.75 * 255).round())),
+      ),
+  switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.all(textPrimaryLight), trackColor: WidgetStateProperty.all(accentRed.withAlpha((0.4 * 255).round()))),
     );
+
+    final ThemeData lightTheme = ThemeData(
+      brightness: Brightness.light,
+      colorScheme: ColorScheme.light(
+        primary: accentRed,
+        surface: lightCard,
+        onPrimary: Colors.white,
+        onSurface: textPrimaryDark,
+      ),
+      scaffoldBackgroundColor: lightPrimary,
+      cardColor: lightCard,
+      primaryColor: accentRed,
+      textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme).apply(
+        bodyColor: textPrimaryDark,
+        displayColor: textPrimaryDark,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accentRed,
+          foregroundColor: accentRed.computeLuminance() > 0.5 ? Colors.black : Colors.white,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+      // Icons in light mode should be dark colored by default
+      iconTheme: IconThemeData(color: textPrimaryDark),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: IconThemeData(color: textPrimaryDark),
+        centerTitle: true,
+        titleTextStyle: TextStyle(color: textPrimaryDark, fontSize: 18, fontWeight: FontWeight.w700, fontFamily: GoogleFonts.inter().fontFamily),
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: lightPrimary,
+        selectedItemColor: accentRed,
+  unselectedItemColor: textPrimaryDark.withAlpha((0.75 * 255).round()),
+        selectedIconTheme: IconThemeData(color: accentRed),
+  unselectedIconTheme: IconThemeData(color: textPrimaryDark.withAlpha((0.75 * 255).round())),
+      ),
+  switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.all(Colors.white), trackColor: WidgetStateProperty.all(accentRed.withAlpha((0.4 * 255).round()))),
+    );
+
+    final theme = settings.isDark ? darkTheme : lightTheme;
 
     return MaterialApp(
       title: 'SafeNet',
       debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
       theme: theme,
       home: const GetStartedScreen(),
       routes: {

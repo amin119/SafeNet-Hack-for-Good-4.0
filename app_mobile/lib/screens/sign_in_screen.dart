@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/settings_service.dart';
+import '../services/localization.dart';
 
 // Navigation uses named routes defined in main.dart
 
@@ -35,6 +36,7 @@ class _SignInScreenState extends State<SignInScreen> {
     setState(() => _loading = true);
     final auth = context.read<AuthService>();
     final ok = await auth.signIn(email: email, password: pass);
+    if (!mounted) return;
     // update settings service for display
     try {
       final s = context.read<SettingsService>();
@@ -43,7 +45,6 @@ class _SignInScreenState extends State<SignInScreen> {
     } catch (_) {}
     setState(() => _loading = false);
     if (ok) {
-      if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in failed')));
@@ -54,21 +55,11 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         children: [
-          // background gradient
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0D122B),
-                  Color(0xFF0A1024),
-                ],
-              ),
-            ),
-          ),
+          // plain themed background (uses scaffoldBackgroundColor)
+          Container(color: Theme.of(context).scaffoldBackgroundColor),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20),
@@ -78,17 +69,17 @@ class _SignInScreenState extends State<SignInScreen> {
                   Row(
                     children: [
                       Container(
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor,
                           shape: BoxShape.circle,
                         ),
                         padding: const EdgeInsets.all(6),
-                        child: const Icon(Icons.report, color: Colors.white, size: 22),
+                        child: Icon(Icons.report, color: Theme.of(context).colorScheme.onPrimary, size: 22),
                       ),
                       const SizedBox(width: 12),
-                      Text('SafeNet',
-                          style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white)),
+            Text('SafeNet',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, fontSize: 18, color: Theme.of(context).colorScheme.onSurface)),
                     ],
                   ),
 
@@ -100,10 +91,10 @@ class _SignInScreenState extends State<SignInScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
-                          'Welcome Back',
+                          t(context, 'welcome_back'),
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
-                              fontSize: 40, fontWeight: FontWeight.w800, color: Colors.white),
+                              fontSize: 40, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
                         ),
                         const SizedBox(height: 12),
                         ConstrainedBox(
@@ -111,10 +102,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           child: Text(
                             'Log in to access your safety network.',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFF94A0B6)),
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurface.withAlpha(204)),
                           ),
                         ),
                       ],
@@ -126,14 +117,14 @@ class _SignInScreenState extends State<SignInScreen> {
                   // Email field
                   _RoundedInput(
                     controller: _emailCtrl,
-                    hint: 'Email or Username',
+                    hint: t(context, 'email_hint'),
                     icon: Icons.person_outline,
                   ),
                   const SizedBox(height: 16),
                   // Password field
                   _RoundedInput(
                     controller: _passwordCtrl,
-                    hint: 'Password',
+                    hint: t(context, 'password_hint'),
                     icon: Icons.lock_outline,
                     obscure: true,
                   ),
@@ -144,9 +135,9 @@ class _SignInScreenState extends State<SignInScreen> {
                       onPressed: () {
                         Navigator.of(context).pushNamed('/forgot');
                       },
-                      child: Text('Forgot Password?',
-                          style: GoogleFonts.inter(
-                              color: Colors.white, fontWeight: FontWeight.w600)),
+            child: Text(t(context, 'forgot_password'),
+              style: GoogleFonts.inter(
+                color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const Spacer(),
@@ -158,17 +149,17 @@ class _SignInScreenState extends State<SignInScreen> {
                       child: ElevatedButton(
                         onPressed: _loading ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFEF4444),
+                          backgroundColor: Theme.of(context).primaryColor,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                           elevation: 18,
-                shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
+                shadowColor: Theme.of(context).primaryColor.withAlpha(115),
                         ),
                         child: _loading
                             ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text('Login', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                                  Text(t(context, 'login'), style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
                                   const SizedBox(width: 12),
                                   const Icon(Icons.arrow_forward, size: 20),
                                 ],
@@ -184,13 +175,13 @@ class _SignInScreenState extends State<SignInScreen> {
                       },
                       child: Text.rich(
                         TextSpan(
-                          text: "Don't have an account? ",
-                          style: GoogleFonts.inter(color: const Color(0xFF94A0B6)),
+                          text: t(context, 'already_have_account'),
+                          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204)),
                           children: [
                             TextSpan(
-                              text: 'Sign Up',
+                              text: t(context, 'create_account'),
                               style: GoogleFonts.inter(
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w700,
                                 decoration: TextDecoration.underline,
                               ),
@@ -222,13 +213,13 @@ class _RoundedInput extends StatelessWidget {
     return TextField(
       controller: controller,
       obscureText: obscure,
-      style: GoogleFonts.inter(color: Colors.white),
+  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.inter(color: const Color(0xFF7E8EA0)),
+  hintStyle: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179)),
         filled: true,
-        fillColor: const Color(0x1A122033),
-        prefixIcon: Icon(icon, color: const Color(0xFF7E8EA0)),
+  fillColor: Theme.of(context).cardColor.withAlpha(15),
+  prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.onSurface.withAlpha(179)),
         contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

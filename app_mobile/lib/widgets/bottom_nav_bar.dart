@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/localization.dart';
 
 /// A responsive bottom navigation bar that respects safe area insets and
 /// adapts to narrow screens. Intended to be used with a center FAB (notch).
@@ -32,14 +33,14 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: active ? const Color(0xFFE22323) : const Color(0xFF94A0B6)),
+                Icon(icon, color: active ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                 if (labels) const SizedBox(height: 6),
                 if (labels)
                   Text(label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                          color: active ? const Color(0xFFE22323) : const Color(0xFF94A0B6),
+                          color: active ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withAlpha(153),
                           fontSize: 12)),
               ],
             ),
@@ -49,7 +50,7 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
     }
 
     return BottomAppBar(
-      color: const Color(0x112B3A51),
+  color: Theme.of(context).cardColor.withAlpha(15),
       elevation: 0,
       shape: const CircularNotchedRectangle(),
       notchMargin: 6,
@@ -59,12 +60,12 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
           padding: EdgeInsets.only(bottom: bottomInset > 0 ? bottomInset : 8, left: 8, right: 8, top: 8),
           child: Row(
             children: [
-              item(Icons.grid_view, 'Dashboard', 0),
-              item(Icons.history, 'History', 1),
+              item(Icons.grid_view, t(context, 'dashboard'), 0),
+              item(Icons.history, t(context, 'history'), 1),
               // spacer for FAB center
               SizedBox(width: 56),
-              item(Icons.explore, 'Explore', 2),
-              item(Icons.settings, 'Settings', 3),
+              item(Icons.explore, t(context, 'explore'), 2),
+              item(Icons.settings, t(context, 'settings'), 3),
             ],
           ),
         ),

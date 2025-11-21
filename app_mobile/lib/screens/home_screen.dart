@@ -4,7 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
 import '../models/alert_item.dart';
 import 'package:provider/provider.dart';
+import '../services/localization.dart';
 import '../services/permissions_service.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../services/notification_service.dart';
 import '../widgets/bottom_nav_bar.dart';
 // Navigation uses named routes from main.dart; keep imports minimal
 
@@ -49,11 +52,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     perms.requestAll().then((_) {
       if (!mounted) return;
       if (!perms.camera || !perms.location) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera and location permissions are required to start monitoring.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'camera_location_required'))));
         return;
       }
       svc.setDriving(!svc.isDriving);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? 'Monitoring started (simulated)' : 'Monitoring stopped')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? t(context, 'monitoring_started') : t(context, 'monitoring_stopped'))));
     });
   }
 
@@ -67,32 +70,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
       child: Material(
-        color: const Color(0xFFE53E3E),
+        color: Theme.of(context).primaryColor,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
           child: Row(
             children: [
-              const Icon(Icons.car_crash, color: Colors.white, size: 28),
+              Icon(Icons.car_crash, color: Theme.of(context).colorScheme.onPrimary, size: 28),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.title, style: GoogleFonts.inter(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(a.title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary, fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    Text(a.distance, style: GoogleFonts.inter(color: Colors.white70)),
+                    Text(a.distance, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary.withAlpha(230))),
                   ],
                 ),
               ),
               ElevatedButton(
                 onPressed: () => _dismiss(a),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0x33ffffff),
+                  backgroundColor: Theme.of(context).cardColor.withAlpha(31),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   elevation: 0,
                 ),
-                child: Text('Dismiss', style: GoogleFonts.inter(color: Colors.white)),
+                child: Text(t(context, 'dismiss'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary)),
               )
             ],
           ),
@@ -107,14 +110,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 30),
-        decoration: BoxDecoration(color: const Color(0x1A2B3A51), borderRadius: BorderRadius.circular(12)),
+  decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(20), borderRadius: BorderRadius.circular(12)),
         child: Column(
           children: [
-            Icon(Icons.notifications_off, color: const Color(0x8894A0B6), size: 44),
+            Icon(Icons.notifications_off, color: Theme.of(context).colorScheme.onSurface.withAlpha(140), size: 44),
             const SizedBox(height: 12),
-            Text('No other alerts nearby', style: GoogleFonts.inter(color: const Color(0xFF94A0B6), fontWeight: FontWeight.w700)),
+            Text(t(context, 'no_alerts_nearby'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204), fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text("You'll be notified of any new risks.", style: GoogleFonts.inter(color: const Color(0x8894A0B6))),
+            Text(t(context, 'you_will_be_notified'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(140))),
           ],
         ),
       ),
@@ -127,17 +130,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Center(
         child: AnimatedBuilder(
           animation: _waveCtrl,
-          builder: (_, __) {
-            final t = _waveCtrl.value;
-            final size = lerpDouble(0, width * 1.2, Curves.easeOut.transform(t))!;
-            final opacity = (1 - Curves.easeOut.transform(t)).clamp(0.0, 1.0) * 0.18;
-            return Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Color.fromRGBO(226, 35, 35, opacity), width: 2),
-              ),
+          builder: (context, child) {
+            // produce three staggered ripples to match GetStarted style
+            final List<double> offsets = [0.0, 0.33, 0.66];
+            return Stack(
+              alignment: Alignment.center,
+              children: offsets.map((offset) {
+                final raw = (_waveCtrl.value + offset) % 1.0;
+                final t = Curves.easeOut.transform(raw);
+                final size = lerpDouble(0, width * 1.2, t)!;
+                final opacity = (1 - t).clamp(0.0, 1.0) * 0.18;
+                return Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Theme.of(context).primaryColor.withAlpha((opacity * 255).round()), width: 2),
+                  ),
+                );
+              }).toList(),
             );
           },
         ),
@@ -149,53 +160,46 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
   final active = svc.activeAlerts;
     return Scaffold(
-      backgroundColor: const Color(0xFF071226),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       drawer: Drawer(
-        backgroundColor: const Color(0xFF071226),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            DrawerHeader(child: Text('SafeNet', style: GoogleFonts.inter(fontSize: 22, color: Colors.white, fontWeight: FontWeight.w700))),
+            DrawerHeader(child: Text('SafeNet', style: GoogleFonts.inter(fontSize: 22, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700))),
             ListTile(
-              leading: const Icon(Icons.person, color: Colors.white),
-              title: Text('Profile', style: GoogleFonts.inter(color: Colors.white)),
+              leading: Icon(Icons.person, color: Theme.of(context).colorScheme.onSurface),
+              title: Text(t(context, 'profile'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.of(context).pushNamed('/profile');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.bluetooth, color: Colors.white),
-              title: Text('Connect Device', style: GoogleFonts.inter(color: Colors.white)),
+              leading: Icon(Icons.bluetooth, color: Theme.of(context).colorScheme.onSurface),
+              title: Text(t(context, 'connect_device'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.of(context).pushNamed('/connect');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.history, color: Colors.white),
-              title: Text('History', style: GoogleFonts.inter(color: Colors.white)),
+              leading: Icon(Icons.history, color: Theme.of(context).colorScheme.onSurface),
+              title: Text(t(context, 'history'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.of(context).pushNamed('/history');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings, color: Colors.white),
-              title: Text('Settings', style: GoogleFonts.inter(color: Colors.white)),
+              leading: Icon(Icons.settings, color: Theme.of(context).colorScheme.onSurface),
+              title: Text(t(context, 'settings'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.of(context).pushNamed('/settings');
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.report, color: Colors.white),
-              title: Text('Driving Report', style: GoogleFonts.inter(color: Colors.white)),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.of(context).pushNamed('/reports');
-              },
-            ),
+            // Reports are accessible under Explore / Bottom Nav; removed from drawer to avoid duplication
           ],
         ),
       ),
@@ -215,19 +219,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           child: Container(
                             width: 44,
                             height: 44,
-                            decoration: BoxDecoration(color: const Color(0x1Affffff), shape: BoxShape.circle),
-                            child: const Icon(Icons.menu, color: Colors.white),
+                            decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(15), shape: BoxShape.circle),
+                            child: Icon(Icons.menu, color: Theme.of(context).colorScheme.onSurface),
                           ),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text('SafeNet', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+                      Text('SafeNet', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
                       const Spacer(),
                       Row(
                         children: [
-                          _topCircleIcon(Icons.wifi_tethering, Colors.green),
+                          _topCircleIcon(Icons.wifi_tethering, Theme.of(context).primaryColor),
                           const SizedBox(width: 8),
-                          _topCircleIcon(Icons.gps_fixed, Colors.green),
+                          _topCircleIcon(Icons.gps_fixed, Theme.of(context).primaryColor),
                         ],
                       )
                     ],
@@ -252,23 +256,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           child: Container(
                             width: 100,
                             height: 100,
-                            decoration: BoxDecoration(color: const Color(0xFFE22323), shape: BoxShape.circle, boxShadow: [
-                              BoxShadow(color: const Color(0x33E22323), blurRadius: 30, offset: const Offset(0, 12))
+                            decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle, boxShadow: [
+                              BoxShadow(color: Theme.of(context).primaryColor.withAlpha(51), blurRadius: 30, offset: const Offset(0, 12))
                             ]),
-                            child: const Center(child: Icon(Icons.play_arrow, color: Colors.white, size: 44)),
+                            child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text('Start Driving', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
+                    Text(t(context, 'start_driving'), style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20.0),
                       child: Text(
-                        'Press to activate camera & audio for real-time hazard detection.',
+                        t(context, 'press_activate_camera'),
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(color: const Color(0xFF94A0B6)),
+                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204)),
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -304,14 +308,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFFE22323),
-        onPressed: () {
+        backgroundColor: Theme.of(context).primaryColor,
+        onPressed: () async {
           // quick-add an alert for demo (simulate new incoming alert)
-          final newAlert = svc.createAlert(title: 'Wrong Way Driver', subtitle: 'Reported on I-80 E', type: 'accident', distance: '');
+          // capture scaffold messenger and localized string before any async gaps to avoid using BuildContext after await
+          final messenger = ScaffoldMessenger.of(context);
+          final msg = t(context, 'new_alert_added');
+          final newAlert = svc.createAlert(title: 'Wrong Way Driver', subtitle: 'Reported on I-80 E', type: 'accident', distance: '500m');
           svc.addAlert(newAlert);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('New alert added')));
+
+          // request notification permission (Android 13+ / iOS)
+          try {
+            final status = await Permission.notification.request();
+            if (status.isGranted || status.isLimited) {
+              // show a local notification similar to the screenshot (don't await to avoid context-after-await)
+              NotificationService().showAccidentAheadAlert(meters: 500);
+            }
+          } catch (_) {
+            // ignore permission errors in debug flow
+          }
+          messenger.showSnackBar(SnackBar(content: Text(msg)));
         },
-        child: const Icon(Icons.add_alert, color: Colors.white),
+        child: Icon(Icons.add_alert, color: Theme.of(context).colorScheme.onPrimary),
       ),
     );
   }
@@ -322,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Container(
       width: 40,
       height: 40,
-      decoration: BoxDecoration(color: const Color(0x1734473F), shape: BoxShape.circle),
+  decoration: BoxDecoration(color: color.withAlpha(31), shape: BoxShape.circle),
       child: Icon(icon, color: color),
     );
   }
