@@ -27,7 +27,11 @@ class DrowsinessDetector(QMainWindow):
 
         self.left_eye_still_closed = False  
         self.right_eye_still_closed = False 
-        self.yawn_in_progress = False  
+        self.yawn_in_progress = False
+        
+        # Yawn duration filtering
+        self.mouth_open_start_time = None
+        self.mouth_open_duration_threshold = 5  # seconds - adjust to tune sensitivity  
         
         self.face_mesh = mp.solutions.face_mesh.FaceMesh(min_detection_confidence=0.5, min_tracking_confidence=0.5)
         self.points_ids = [187, 411, 152, 68, 174, 399, 298]
@@ -115,6 +119,9 @@ class DrowsinessDetector(QMainWindow):
         boxes = results_yawn[0].boxes
 
         if len(boxes) == 0:
+            # No mouth open detected - reset timer and state
+            self.mouth_open_start_time = None
+            self.yawn_state = "No Yawn"
             return self.yawn_state
 
         confidences = boxes.conf.cpu().numpy()  
@@ -122,9 +129,22 @@ class DrowsinessDetector(QMainWindow):
         max_confidence_index = np.argmax(confidences)
         class_id = int(class_ids[max_confidence_index])
 
+        # class_id == 0 means mouth open detected by YOLO
         if class_id == 0:
-            self.yawn_state = "Yawn"
-        elif class_id == 1 and confidences[max_confidence_index] > 0.50 :
+            # Start tracking duration when mouth first opens
+            if self.mouth_open_start_time is None:
+                self.mouth_open_start_time = time.time()
+            
+            # Check if mouth has been open long enough to be a yawn (not just talking)
+            mouth_open_duration = time.time() - self.mouth_open_start_time
+            
+            if mouth_open_duration >= self.mouth_open_duration_threshold:
+                self.yawn_state = "Yawn"  # Valid yawn detected
+            # else: still too short, don't classify as yawn yet (could be talking)
+        
+        elif class_id == 1 and confidences[max_confidence_index] > 0.50:
+            # Mouth closed - reset timer
+            self.mouth_open_start_time = None
             self.yawn_state = "No Yawn"
                             
 
