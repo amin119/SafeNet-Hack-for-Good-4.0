@@ -56,7 +56,11 @@ class DrowsinessDetector(QMainWindow):
         
         self.left_eye_still_closed = False  
         self.right_eye_still_closed = False 
-        self.yawn_in_progress = False   
+        self.yawn_in_progress = False
+        
+        # Yawn duration filtering
+        self.mouth_open_start_time = None
+        self.mouth_open_duration_threshold = 2.0  # 2 seconds - adjusted for detect.py
         
         # --- MediaPipe and YOLO Models (Paths should be correct) ---
         self.face_mesh = mp.solutions.face_mesh.FaceMesh(min_detection_confidence=0.5, min_tracking_confidence=0.5)
@@ -238,11 +242,13 @@ class DrowsinessDetector(QMainWindow):
         return eye_state
 
     def predict_yawn(self, yawn_frame):
-        # ... (predict_yawn method remains the same) ...
         results_yawn = self.detectyawn.predict(yawn_frame)
         boxes = results_yawn[0].boxes
 
         if len(boxes) == 0:
+            # No mouth open detected - reset timer and state
+            self.mouth_open_start_time = None
+            self.yawn_state = "No Yawn"
             return self.yawn_state
 
         confidences = boxes.conf.cpu().numpy()  
@@ -250,9 +256,22 @@ class DrowsinessDetector(QMainWindow):
         max_confidence_index = np.argmax(confidences)
         class_id = int(class_ids[max_confidence_index])
 
+        # class_id == 0 means mouth open detected by YOLO
         if class_id == 0:
-            self.yawn_state = "Yawn"
-        elif class_id == 1 and confidences[max_confidence_index] > 0.50 :
+            # Start tracking duration when mouth first opens
+            if self.mouth_open_start_time is None:
+                self.mouth_open_start_time = time.time()
+            
+            # Check if mouth has been open long enough to be a yawn (not just talking)
+            mouth_open_duration = time.time() - self.mouth_open_start_time
+            
+            if mouth_open_duration >= self.mouth_open_duration_threshold:
+                self.yawn_state = "Yawn"  # Valid yawn detected
+            # else: still too short, don't classify as yawn yet (could be talking)
+        
+        elif class_id == 1 and confidences[max_confidence_index] > 0.50:
+            # Mouth closed - reset timer
+            self.mouth_open_start_time = None
             self.yawn_state = "No Yawn"
                             
 
