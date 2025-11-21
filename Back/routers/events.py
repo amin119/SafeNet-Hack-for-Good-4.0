@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Background
 from datetime import datetime
 import uuid
 import json
+import time
 from sqlmodel import Session, select
 from db import engine, get_session
 from models import Event, Incident, Device, User
@@ -9,6 +10,9 @@ from storage import save_thumbnail
 from utils import geohash
 
 router = APIRouter()
+
+# Will be set by main.py
+mqtt_client = None
 
 
 @router.post("/api/v1/snapshots")
@@ -104,6 +108,20 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
                 driver_id = f"{device.user_id}"  # Use user_id as driver_id
         
         # Store event
+        to_send={
+            "category": category,
+            "sub_category": sub_category,
+            "device_id": device_id,
+            "latitude": latitude,
+            "longitude": longitude,
+            "geohash": gh,
+            "timestamp": ts.isoformat(),
+            "car_make": car_make,
+            "car_model": car_model,
+            "car_color": car_color
+
+        }
+        
         ev = Event(
             event_id=str(uuid.uuid4()),
             device_id=device_id,
@@ -116,9 +134,21 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             timestamp=ts,
             payload=json.dumps(event)
         )
+        
         session.add(ev)
         session.commit()
         session.refresh(ev)
+    
+    # Publish to MQTT if client is connected
+    if mqtt_client:
+        target_topic = f"/events/{gh}"
+        payload_str = json.dumps(to_send, indent=2)
+        
+        try:
+            result = mqtt_client.publish(target_topic, payload_str, qos=1)
+            print(f"[MQTT] Published to {target_topic}: {result.rc}")
+        except Exception as e:
+            print(f"[MQTT ERROR] Failed to publish: {e}")
     
     # Return event data with car details (for publishing to broker)
     return {

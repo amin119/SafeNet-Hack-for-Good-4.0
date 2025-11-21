@@ -62,6 +62,10 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[MQTT] Connection Failed: {e}")
 
+    # 3. INJECT mqtt_client into events router
+    from routers import events as events_module
+    events_module.mqtt_client = mqtt_client
+
     yield 
 
     # MQTT SHUTDOWN
