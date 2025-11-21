@@ -206,8 +206,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         if (_startAnimating || svc.isDriving) _waves(),
                         GestureDetector(
                           onTap: () async {
+                            print('Starting local wave animation while requesting native OS permissions');
+
                             // start local wave animation while requesting native OS permissions
                             setState(() => _startAnimating = true);
+                
                             final perms = context.read<PermissionsService>();
                             // request native camera & precise location dialogs
                             await perms.requestCamera();

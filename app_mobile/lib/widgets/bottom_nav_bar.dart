@@ -57,6 +57,7 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
       child: SafeArea(
         top: false,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
           padding: EdgeInsets.only(bottom: bottomInset > 0 ? bottomInset : 8, left: 8, right: 8, top: 8),
           child: Row(
             children: [
