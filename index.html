@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Geo-Alert Subscriber</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f4f4f4; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        
+        #status-box { padding: 15px; margin-bottom: 20px; border-radius: 5px; background: #e9ecef; border-left: 5px solid #6c757d; }
+        .connected { border-left-color: #28a745 !important; background-color: #d4edda !important; color: #155724; }
+        .disconnected { border-left-color: #dc3545 !important; background-color: #f8d7da !important; color: #721c24; }
+
+        .message-card { background: white; border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 4px; border-left: 5px solid #007bff; animation: fadeIn 0.5s; }
+        .timestamp { color: #888; font-size: 0.85em; margin-bottom: 5px; }
+        .topic-tag { background: #eee; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; font-weight: bold; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📡 Geo-Event Monitor</h1>
+    
+    <div id="status-box" class="disconnected">
+        <strong>Status:</strong> <span id="connection-status">Initializing...</span><br>
+        <small id="location-debug">Waiting for location...</small>
+    </div>
+
+    <h3>🔔 Live Messages</h3>
+    <div id="messages-container">
+        <p style="color:#777; font-style:italic;">Waiting for events on topic /events/...</p>
+    </div>
+</div>
+
+<script>
+var ngeohash = (function() {
+    var BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+    var NEIGHBORS = {
+        right: { even: 'bc01fg45238967dejkmpqrstuvwxyz', odd: 'p0r21436x8zb9dcefjgh5k7uqwvyts' },
+        left: { even: '238967debc01fg45yzuvwxjkmprstq', odd: '14365k7pubqwhxjrnt0y8zdrfszcveg' },
+        top: { even: 'bc01fg45238967dejkmpqrstuvwxyz', odd: '238967debc01fg45yzuvwxjkmprstq' },
+        bottom: { even: '238967debc01fg45yzuvwxjkmprstq', odd: 'bc01fg45238967dejkmpqrstuvwxyz' }
+    };
+    var BORDERS = {
+        right: { even: 'bcfguvyz', odd: 'prxz' },
+        left: { even: '0145hjnp', odd: '028b' },
+        top: { even: 'prxz', odd: 'bcfguvyz' },
+        bottom: { even: '028b', odd: '0145hjnp' }
+    };
+
+    function encode(latitude, longitude, precision) {
+        var idx = 0; var bit = 0; var evenBit = true; var geohash = '';
+        var latMin = -90; var latMax = 90; var lonMin = -180; var lonMax = 180;
+
+        while (geohash.length < precision) {
+            if (evenBit) {
+                var lonMid = (lonMin + lonMax) / 2;
+                if (longitude > lonMid) { idx = idx * 2 + 1; lonMin = lonMid; } 
+                else { idx = idx * 2 + 0; lonMax = lonMid; }
+            } else {
+                var latMid = (latMin + latMax) / 2;
+                if (latitude > latMid) { idx = idx * 2 + 1; latMin = latMid; } 
+                else { idx = idx * 2 + 0; latMax = latMid; }
+            }
+            evenBit = !evenBit;
+            if (++bit === 5) { geohash += BASE32[idx]; bit = 0; idx = 0; }
+        }
+        return geohash;
+    }
+
+    function adjustHash(hash, direction) {
+        var lastChar = hash[hash.length - 1];
+        var parentHash = hash.substring(0, hash.length - 1);
+        var evenOddKey = (hash.length % 2 === 0) ? 'even' : 'odd';
+        if (BORDERS[direction][evenOddKey].indexOf(lastChar) !== -1) {
+            parentHash = adjustHash(parentHash, direction);
+        }
+        return parentHash + BASE32[NEIGHBORS[direction][evenOddKey].indexOf(lastChar)];
+    }
+
+    function neighbors(hash) {
+        var n = adjustHash(hash, 'top');
+        var s = adjustHash(hash, 'bottom');
+        var e = adjustHash(hash, 'right');
+        var w = adjustHash(hash, 'left');
+        return [n, adjustHash(n, 'right'), e, adjustHash(s, 'right'), s, adjustHash(s, 'left'), w, adjustHash(n, 'left')];
+    }
+
+    return { encode: encode, neighbors: neighbors };
+})();
+</script>
+
+<script>
+// --- CONFIGURATION ---
+const MQTT_HOST = "e397e60bce8f4bea88570d6e596d34d1.s1.eu.hivemq.cloud";
+const MQTT_PORT = 8884; // Port 8884 is mandatory for WSS (WebSockets Secure)
+const MQTT_USER = "hivemq.webclient.1763722536978";
+const MQTT_PASS = "u7T9&%so0iD2*UgIAS<y";
+const TOPIC_PREFIX = "/events/";
+const PRECISION = 6;
+
+// SET THIS TO FALSE to use Real GPS. Set to TRUE to match your Python script manually.
+const SIMULATE_MODE = true; 
+// *** FIX: Declared properly with const and correct variable names ***
+const SIM_LAT = 36.829333;
+const SIM_LON = 10.196726;
+
+// --- GLOBALS ---
+let client = null;
+const clientID = "Web_Sub_" + Math.random().toString(16).substr(2, 8);
+
+// --- 1. STARTUP LOGIC ---
+function init() {
+    updateStatus("Determining location...", "disconnected");
+    
+    if (SIMULATE_MODE) {
+        console.log("Using SIMULATED location.");
+        // This line was failing before because SIM_LAT didn't exist
+        handleLocation(SIM_LAT, SIM_LON);
+    } else {
+        if (navigator.geolocation) {
+            navigator.geolocation.watchPosition(
+                (pos) => handleLocation(pos.coords.latitude, pos.coords.longitude),
+                (err) => updateStatus("GPS Error: " + err.message, "disconnected")
+            );
+        } else {
+            updateStatus("Geolocation not supported", "disconnected");
+        }
+    }
+}
+
+// --- 2. CALCULATE GEOHASH & CONNECT ---
+function handleLocation(lat, lon) {
+    // A. Encode Logic
+    const currentHash = ngeohash.encode(lat, lon, PRECISION);
+    const mainTopic = TOPIC_PREFIX + currentHash;
+
+    // Display Debug Info
+    const debugText = `Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)} <br> 
+                       <strong>🎯 My Geohash: ${currentHash}</strong> <br>
+                       Listening to: ${mainTopic}`;
+    document.getElementById('location-debug').innerHTML = debugText;
+
+    // B. Connect if not connected
+    if (!client) {
+        connectMQTT(mainTopic);
+    }
+}
+
+// --- 3. MQTT CONNECTION ---
+function connectMQTT(topicToSubscribe) {
+    updateStatus("Connecting to HiveMQ...", "disconnected");
+    
+    client = new Paho.MQTT.Client(MQTT_HOST, MQTT_PORT, clientID);
+
+    client.onConnectionLost = (responseObj) => {
+        updateStatus("Connection Lost: " + responseObj.errorMessage, "disconnected");
+    };
+
+    client.onMessageArrived = (message) => {
+        displayMessage(message);
+    };
+
+    const options = {
+        useSSL: true,
+        userName: MQTT_USER,
+        password: MQTT_PASS,
+        onSuccess: () => {
+            updateStatus("✅ Connected Securely", "connected");
+            
+            // Subscribe to the Geohash topic
+            client.subscribe(topicToSubscribe);
+            console.log("Subscribed to:", topicToSubscribe);
+        },
+        onFailure: (err) => {
+            updateStatus("Connection Failed: " + err.errorMessage, "disconnected");
+        }
+    };
+
+    client.connect(options);
+}
+
+// --- 4. UI HELPERS ---
+function updateStatus(msg, className) {
+    const statusBox = document.getElementById('status-box');
+    const statusText = document.getElementById('connection-status');
+    statusBox.className = className;
+    statusText.innerHTML = msg;
+}
+
+function displayMessage(mqttMessage) {
+    const container = document.getElementById('messages-container');
+    const topic = mqttMessage.destinationName;
+    const payload = mqttMessage.payloadString;
+
+    // Try to format JSON nicely
+    let content = payload;
+    try {
+        const json = JSON.parse(payload);
+        content = `<strong>${json.type || 'ALERT'}</strong>: ${json.message}<br>
+                   <small>Coords: ${json.latitude}, ${json.longitude}</small>`;
+    } catch(e) {}
+
+    const html = `
+        <div class="message-card">
+            <div class="timestamp">${new Date().toLocaleTimeString()}</div>
+            <span class="topic-tag">${topic}</span>
+            <div style="margin-top:5px;">${content}</div>
+        </div>
+    `;
+
+    // Remove "Waiting..." text if it exists
+    if(container.innerText.includes("Waiting for events")) container.innerHTML = "";
+    
+    container.insertAdjacentHTML('afterbegin', html);
+}
+
+// Start
+window.onload = init;
+</script>
+
+</body>
+</html>

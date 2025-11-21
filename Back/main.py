@@ -1,17 +1,66 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from sqlmodel import SQLModel, Session, select
 from db import engine, get_session
 from typing import Optional, List
 from datetime import datetime
 import uuid
 import json
+import ssl
+import paho.mqtt.client as mqtt
+import pygeohash as pgh
+import os
+
+# --- Import your existing modules ---
 from models import Device, Event, Incident
 from rules import compute_risk, severity_from_score
 from storage import save_thumbnail
+from dotenv import load_dotenv # <--- ADDED
+
+load_dotenv() # <--- Loads the .env file
+# --- MQTT CONFIGURATION ---
+# Using Port 8883 (Standard TLS) for Python Client
+BROKER_HOST = os.getenv("BROKER_HOST")
+# We cast port to int, defaulting to 8883 if missing
+BROKER_PORT = int(os.getenv("BROKER_PORT", 8883)) 
+MQTT_USERNAME = os.getenv("MQTT_USERNAME")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
+TOPIC_PREFIX = "/events/"
 
 
-app = FastAPI(title="Driving Risk Prototype API")
+# Global MQTT Client
+mqtt_client = mqtt.Client(client_id=f"FastAPI_Server_{uuid.uuid4().hex[:8]}")
+
+# --- LIFESPAN MANAGER ---
+# This replaces @app.on_event("startup") to handle both DB and MQTT
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 1. DATABASE STARTUP
+    # (Preserving your original logic to create tables)
+    SQLModel.metadata.create_all(engine)
+    
+    # 2. MQTT STARTUP
+    print("🚀 [STARTUP] Connecting to MQTT Broker...")
+    mqtt_client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+    mqtt_client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS)
+    
+    try:
+        mqtt_client.connect(BROKER_HOST, BROKER_PORT, 60)
+        mqtt_client.loop_start() # Starts the background network loop
+        print("✅ [MQTT] Connected successfully.")
+    except Exception as e:
+        print(f"❌ [MQTT] Connection Failed: {e}")
+
+    yield # Application runs here
+
+    # 3. MQTT SHUTDOWN
+    print("🛑 [SHUTDOWN] Disconnecting MQTT...")
+    mqtt_client.loop_stop()
+    mqtt_client.disconnect()
+
+# --- APP DEFINITION ---
+app = FastAPI(title="Driving Risk Prototype API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,18 +70,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-@app.on_event("startup")
-def on_startup():
-    SQLModel.metadata.create_all(engine)
+# --- ENDPOINTS ---
 
 
-@app.post("/api/v1/snapshots")
-async def upload_snapshot(device_id: str = Form(...), timestamp: str = Form(...), file: UploadFile = File(...)):
-    # save file
-    filename = f"{device_id}_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}_{file.filename}"
-    relpath, size = await save_thumbnail(file, filename)
-    return {"path": relpath, "size": size}
 
 
 @app.post("/api/v1/events")
@@ -66,6 +106,31 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             session.commit()
             session.refresh(inc)
             incident_id = inc.id
+
+    # --- NEW MQTT PUBLISHING LOGIC ---
+    # Only attempts to publish if connected, ensuring API robustness
+    if mqtt_client.is_connected():
+        try:
+            lat = event.get("latitude")
+            lon = event.get("longitude")
+            
+            if lat is not None and lon is not None:
+                # Calculate Geohash (Precision 6)
+                geohash = pgh.encode(float(lat), float(lon), precision=6)
+                target_topic = f"{TOPIC_PREFIX}{geohash}"
+                
+                # Add extra metadata to the event for the subscriber
+                mqtt_payload = event.copy()
+                mqtt_payload["geohash"] = geohash
+                mqtt_payload["risk_score"] = score
+                mqtt_payload["severity"] = severity
+                
+                mqtt_client.publish(target_topic, json.dumps(mqtt_payload), qos=1)
+                print(f"📤 [MQTT] Event sent to {target_topic}")
+        except Exception as e:
+            # Log error but do not fail the HTTP request
+            print(f"⚠️ [MQTT] Failed to publish: {e}")
+    # ---------------------------------
 
     return {"risk_score": score, "severity": severity, "incident_id": incident_id}
 
@@ -147,5 +212,4 @@ def ack_alert(payload: dict):
 
 if __name__ == "__main__":
     import uvicorn
-
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
