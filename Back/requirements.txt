@@ -11,3 +11,5 @@ python-jose==3.3.0
 email-validator
 cryptography>=41.0.0
 pytest
+paho-mqtt
+pygeohash
