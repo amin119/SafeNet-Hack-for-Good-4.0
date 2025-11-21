@@ -13,6 +13,11 @@ from schemas import (
     PrivacySettingsIn,
     AlertCustomizationIn,
 )
+from fastapi import BackgroundTasks
+from utils.email import send_password_reset_email
+import os
+import uuid
+from datetime import timedelta
 
 router = APIRouter()
 
@@ -133,5 +138,31 @@ def update_alert_customization(payload: AlertCustomizationIn, session=Depends(ge
     ac.alerts_enabled = True if payload.drowsy_driver_enabled else ac.alerts_enabled
     session.add(ac)
     session.commit()
+    return {"status": "ok"}
+
+
+
+@router.post("/api/v1/users/password_reset")
+def password_reset_request(payload: dict, background_tasks: BackgroundTasks, session=Depends(get_session)):
+    # payload: {"email": "..."}
+    email = (payload.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="email required")
+    q = select(User).where(User.email == email)
+    user = session.exec(q).first()
+    if not user:
+        # don't reveal user existence
+        return {"status": "ok"}
+
+    token = uuid.uuid4().hex
+    expires = datetime.utcnow() + timedelta(hours=1)
+    pr = PasswordResetToken(user_id=user.id, token=token, expires_at=expires, used=False)
+    session.add(pr)
+    session.commit()
+
+    # schedule email sending
+    reset_url_base = os.getenv("RESET_URL_BASE", "http://localhost:3000/reset-password")
+    reset_url = f"{reset_url_base}?token={token}&uid={user.id}"
+    background_tasks.add_task(send_password_reset_email, to_email=user.email, reset_link=reset_url)
     return {"status": "ok"}
 

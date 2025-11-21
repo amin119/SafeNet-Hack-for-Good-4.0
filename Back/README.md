@@ -42,6 +42,15 @@ Endpoints:
 - `GET /api/v1/incidents` — query incidents (from, to, severity).
 - `POST /api/v1/devices/{id}/config` — update device config (JSON).
 - `POST /api/v1/alerts/ack` — acknowledge alerts.
+ - `POST /api/v1/vehicles/` — create a vehicle (body: make, model, license_plate). License plates are encrypted at rest when `FERNET_KEY` is set and `cryptography` is installed; otherwise they are stored plaintext (not recommended).
+ - `GET /api/v1/vehicles/` — list vehicles (optionally filter by `user_id`).
+ - `GET /api/v1/vehicles/{id}` — get vehicle details (license_plate returned decrypted when possible).
+ - `PUT /api/v1/vehicles/{id}` — update vehicle (make, model, license_plate).
+ - `DELETE /api/v1/vehicles/{id}` — delete vehicle.
+ - `POST /api/v1/devices/` — register a connected device (device_id, user_id, vehicle_id, name, device_type).
+ - `GET /api/v1/devices/` — list connected devices (optional `user_id` or `vehicle_id` filters).
+ - `POST /api/v1/devices/connect_camera` — simple camera pairing endpoint (body: `device_identifier`). Returns paired/updated status.
+ - `DELETE /api/v1/devices/{id}` — remove connected device.
 
 Example event payload:
 

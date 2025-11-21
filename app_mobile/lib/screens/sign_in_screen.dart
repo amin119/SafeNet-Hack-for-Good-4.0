@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/settings_service.dart';
 import '../services/localization.dart';
+import '../widgets/app_logo.dart';
 
 // Navigation uses named routes defined in main.dart
 
@@ -33,6 +34,16 @@ class _SignInScreenState extends State<SignInScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter email and password')));
       return;
     }
+    // validate email format
+    if (!RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'enter_valid_email'))));
+      return;
+    }
+    // enforce password min length
+    if (pass.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'password_length'))));
+      return;
+    }
     setState(() => _loading = true);
     final auth = context.read<AuthService>();
     final ok = await auth.signIn(email: email, password: pass);
@@ -47,7 +58,9 @@ class _SignInScreenState extends State<SignInScreen> {
     if (ok) {
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in failed')));
+      // show a helpful error message from AuthService if available
+      final msg = auth.lastError ?? t(context, 'sign_in_failed');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
@@ -68,14 +81,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   // header (left)
                   Row(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor,
-                          shape: BoxShape.circle,
-                        ),
-                        padding: const EdgeInsets.all(6),
-                        child: Icon(Icons.report, color: Theme.of(context).colorScheme.onPrimary, size: 22),
-                      ),
+                      const AppLogo(size: 34),
                       const SizedBox(width: 12),
             Text('SafeNet',
               style: GoogleFonts.inter(

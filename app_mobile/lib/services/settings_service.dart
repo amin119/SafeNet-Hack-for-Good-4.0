@@ -6,7 +6,8 @@ class SettingsService extends ChangeNotifier {
   String email = 'alex.maverick@email.com';
 
   bool inCarCamera = true;
-  bool smartwatch = false;
+  // store selected car color as a named value (e.g. 'red', 'white')
+  String carColor = 'silver';
   bool hapticFeedback = true;
   bool locationSharing = true;
 
@@ -24,7 +25,7 @@ class SettingsService extends ChangeNotifier {
     name = p.getString('name') ?? name;
     email = p.getString('email') ?? email;
     inCarCamera = p.getBool('inCarCamera') ?? inCarCamera;
-    smartwatch = p.getBool('smartwatch') ?? smartwatch;
+  carColor = p.getString('carColor') ?? carColor;
     hapticFeedback = p.getBool('hapticFeedback') ?? hapticFeedback;
     locationSharing = p.getBool('locationSharing') ?? locationSharing;
     volume = p.getDouble('volume') ?? volume;
@@ -60,9 +61,9 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSmartwatch(bool v) {
-    smartwatch = v;
-    _saveBool('smartwatch', v);
+  void setCarColor(String value) {
+    carColor = value;
+    _saveString('carColor', value);
     notifyListeners();
   }
 

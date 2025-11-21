@@ -31,7 +31,7 @@ class ConnectDeviceScreen extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(77), borderRadius: BorderRadius.circular(10)),
-              child: Center(child: Icon(type == DeviceType.camera ? Icons.videocam : Icons.watch, color: Theme.of(context).primaryColor)),
+              child: Center(child: Icon(Icons.videocam, color: Theme.of(context).primaryColor)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -94,7 +94,7 @@ class ConnectDeviceScreen extends StatelessWidget {
                   tileColor: Theme.of(context).cardColor.withAlpha(20),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   title: Text(d.name, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
-                  subtitle: Text(d.type == DeviceType.camera ? t(context, 'in_car_camera') : t(context, 'smartwatch'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
+                  subtitle: Text(t(context, 'in_car_camera'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
                   trailing: ElevatedButton(
                     onPressed: d.connected ? null : () => context.read<DeviceService>().connect(d.id),
                     style: ElevatedButton.styleFrom(backgroundColor: d.connected ? Theme.of(context).disabledColor : Theme.of(context).primaryColor),
@@ -143,7 +143,6 @@ class ConnectDeviceScreen extends StatelessWidget {
               const SizedBox(height: 18),
 
               _deviceTile(context, DeviceType.camera, t(context, 'in_car_camera'), t(context, 'in_car_camera_sub')),
-              _deviceTile(context, DeviceType.smartwatch, t(context, 'smartwatch'), t(context, 'smartwatch_sub')),
 
               const SizedBox(height: 12),
               _searchCard(context),

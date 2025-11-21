@@ -9,3 +9,5 @@ python-multipart==0.0.6
 passlib[bcrypt]==1.7.4
 python-jose==3.3.0
 email-validator
+cryptography>=41.0.0
+pytest

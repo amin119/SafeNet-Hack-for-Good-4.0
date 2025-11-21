@@ -72,8 +72,6 @@ class PermissionsScreen extends StatelessWidget {
                       Divider(color: Theme.of(context).dividerColor),
                       _row(context, Icons.videocam_outlined, t(context, 'camera_access'), t(context, 'camera_access_sub')),
                       Divider(color: Theme.of(context).dividerColor),
-                      _row(context, Icons.mic_none, t(context, 'microphone_access'), t(context, 'microphone_access_sub')),
-                      Divider(color: Theme.of(context).dividerColor),
                       _row(context, Icons.notifications_none, t(context, 'notifications_access'), t(context, 'notifications_access_sub')),
                     ],
                   ),
@@ -86,9 +84,10 @@ class PermissionsScreen extends StatelessWidget {
                 height: 64,
                 child: ElevatedButton(
                   onPressed: () async {
-                    await perms.requestAll();
-                    // after enabling, proceed to next step (Profile Setup)
+                    // Request the native notifications permission directly so the OS popup appears
+                    await perms.requestNotifications();
                     if (!context.mounted) return;
+                    // proceed to profile setup (we persist the user's choice inside PermissionsService)
                     Navigator.of(context).pushReplacementNamed('/profile');
                   },
                   style: ElevatedButton.styleFrom(

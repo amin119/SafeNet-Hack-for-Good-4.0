@@ -52,6 +52,12 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
+    // additional validations (email format already checked by validator; ensure password strength)
+    if (password.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'password_length'))));
+      return;
+    }
+
     // Use provider-managed AuthService
   final ok = await auth.register(email: email, password: password, confirmPassword: _confirmCtrl.text);
 

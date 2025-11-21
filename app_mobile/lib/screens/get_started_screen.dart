@@ -2,6 +2,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/localization.dart';
+import '../widgets/wave_ripple.dart';
+import '../widgets/app_logo.dart';
 // Uses named routes defined in main.dart
 
 class GetStartedScreen extends StatelessWidget {
@@ -29,16 +31,9 @@ class GetStartedScreen extends StatelessWidget {
               ),
             ),
           ),
-          // Ripple circles
+          // Ripple circles (shared widget)
           Positioned.fill(
-            child: Stack(
-              children: const [
-                _Ripple(delay: Duration(seconds: 0)),
-                _Ripple(delay: Duration(seconds: 1)),
-                _Ripple(delay: Duration(seconds: 2)),
-                _Ripple(delay: Duration(seconds: 3)),
-              ],
-            ),
+            child: WaveRipple(),
           ),
           SafeArea(
             child: Padding(
@@ -48,14 +43,8 @@ class GetStartedScreen extends StatelessWidget {
                   // header
                   Row(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor,
-                          shape: BoxShape.circle,
-                        ),
-                        padding: const EdgeInsets.all(6),
-                        child: Icon(Icons.report, color: Theme.of(context).colorScheme.onPrimary, size: 22),
-                      ),
+                      // App logo (uses asset when available)
+                      const AppLogo(size: 34),
                       const SizedBox(width: 12),
             Text('SafeNet',
               style: GoogleFonts.inter(
@@ -157,60 +146,6 @@ class GetStartedScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Ripple extends StatefulWidget {
-  final Duration delay;
-  const _Ripple({required this.delay});
-
-  @override
-  State<_Ripple> createState() => _RippleState();
-}
-
-class _RippleState extends State<_Ripple> with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 6));
-    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    Future.delayed(widget.delay, () {
-      if (mounted) _ctrl.repeat();
-    });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = MediaQuery.of(context).size;
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, child) {
-        final t = _anim.value;
-        final size = lerpDouble(0, screen.width * 1.15, t)!;
-        final opacity = (1.0 - t).clamp(0.0, 1.0) * 0.18;
-        return Center(
-          child: IgnorePointer(
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Color.fromRGBO(239, 68, 68, opacity), width: 2),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

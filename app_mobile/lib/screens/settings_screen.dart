@@ -88,21 +88,7 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: s.setInCarCamera,
                       ),
                     ),
-                    Divider(color: Theme.of(context).dividerColor),
-                    ListTile(
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(77), borderRadius: BorderRadius.circular(8)),
-                          child: Icon(Icons.watch, color: Theme.of(context).colorScheme.onSurface),
-                      ),
-                      title: Text(t(context, 'smartwatch'), style: textStyle),
-                        subtitle: Text(s.smartwatch ? t(context, 'connected') : t(context, 'disconnected'), style: subText),
-                      trailing: Switch(
-                        value: s.smartwatch,
-                        onChanged: s.setSmartwatch,
-                      ),
-                    ),
+                    // smartwatch support removed; only in-car camera is available
                   ],
                 ),
               ),

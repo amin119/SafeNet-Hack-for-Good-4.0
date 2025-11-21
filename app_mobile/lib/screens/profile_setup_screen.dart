@@ -17,6 +17,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _makeCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
   final _plateCtrl = TextEditingController();
+  String _carColor = 'silver';
   bool _shareLocation = true;
   bool _shareCrash = false;
 
@@ -176,6 +177,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
               const SizedBox(height: 12),
 
+              // Car color selection
+              Text(t(context, 'car_color'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ['silver', 'black', 'white', 'red', 'blue', 'green', 'yellow'].map((c) {
+                  final selected = _carColor == c;
+                  return ChoiceChip(
+                    label: Text(c, style: GoogleFonts.inter(color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _carColor = c),
+                    selectedColor: Theme.of(context).primaryColor,
+                    backgroundColor: Theme.of(context).cardColor,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+
               Text(t(context, 'license_plate'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               TextField(controller: _plateCtrl, decoration: _inputDecoration(context, t(context, 'enter_license_plate'))),
@@ -239,6 +258,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       final settings = context.read<SettingsService>();
                       if (_fullNameCtrl.text.trim().isNotEmpty) settings.setName(_fullNameCtrl.text.trim());
                       if (_emailCtrl.text.trim().isNotEmpty) settings.setEmail(_emailCtrl.text.trim());
+                      // persist selected car color
+                      settings.setCarColor(_carColor);
 
                       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
                     },

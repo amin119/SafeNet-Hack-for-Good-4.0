@@ -16,7 +16,8 @@ if DATABASE_URL:
     engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True)
 else:
     DB_FILE = "sqlite:///./fastapi_prototype.db"
-    engine = create_engine(DB_FILE, echo=False)
+    # allow connections from multiple threads (TestClient runs app in worker threads)
+    engine = create_engine(DB_FILE, echo=False, connect_args={"check_same_thread": False})
 
 
 def get_session() -> Generator[Session, None, None]:

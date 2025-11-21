@@ -11,6 +11,7 @@ class AuthService extends ChangeNotifier {
   String? userEmail;
   String? userId;
   String? accessToken;
+  String? lastError;
 
   AuthService();
 
@@ -54,7 +55,7 @@ class AuthService extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
     try {
-  final url = Uri.parse('$apiBase/api/v1/users/login');
+      final url = Uri.parse('$apiBase/api/v1/users/login');
       final resp = await http.post(url,
           headers: {'Content-Type': 'application/json'}, body: jsonEncode({'email': email, 'password': password}));
       if (resp.statusCode == 200) {
@@ -67,10 +68,20 @@ class AuthService extends ChangeNotifier {
         // fetch profile to obtain user id
         await _fetchAndStoreProfile();
         isLoading = false;
+        lastError = null;
         notifyListeners();
         return true;
+      } else {
+        // save the response body as lastError when available
+        try {
+          lastError = resp.body;
+        } catch (e) {
+          lastError = 'Unexpected server response: ${resp.statusCode}';
+        }
       }
-    } catch (_) {}
+    } catch (e) {
+      lastError = e.toString();
+    }
     isLoading = false;
     notifyListeners();
     return false;

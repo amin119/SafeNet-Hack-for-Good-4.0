@@ -9,6 +9,7 @@ import '../services/permissions_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/notification_service.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/wave_ripple.dart';
 // Navigation uses named routes from main.dart; keep imports minimal
 
 class HomeScreen extends StatefulWidget {
@@ -19,46 +20,26 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final svc = AlertService.instance;
-  late final AnimationController _waveCtrl;
+  // wave animation moved to reusable WaveRipple widget
+  bool _startAnimating = false;
 
   @override
   void initState() {
     super.initState();
     svc.addListener(_onChange);
-    _waveCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 6));
-    if (svc.isDriving) _waveCtrl.repeat();
   }
 
   void _onChange() {
-    setState(() {
-      if (svc.isDriving) {
-        if (!_waveCtrl.isAnimating) _waveCtrl.repeat();
-      } else {
-        _waveCtrl.stop();
-      }
-    });
+    setState(() {});
   }
 
   @override
   void dispose() {
     svc.removeListener(_onChange);
-    _waveCtrl.dispose();
     super.dispose();
   }
 
-  void _startStopDriving() {
-    // Request permissions first and then toggle driving
-    final perms = context.read<PermissionsService>();
-    perms.requestAll().then((_) {
-      if (!mounted) return;
-      if (!perms.camera || !perms.location) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'camera_location_required'))));
-        return;
-      }
-      svc.setDriving(!svc.isDriving);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? t(context, 'monitoring_started') : t(context, 'monitoring_stopped'))));
-    });
-  }
+
 
   void _dismiss(AlertItem a) {
     svc.dismissAlert(a);
@@ -125,35 +106,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _waves() {
-    final width = MediaQuery.of(context).size.width;
-    return IgnorePointer(
-      child: Center(
-        child: AnimatedBuilder(
-          animation: _waveCtrl,
-          builder: (context, child) {
-            // produce three staggered ripples to match GetStarted style
-            final List<double> offsets = [0.0, 0.33, 0.66];
-            return Stack(
-              alignment: Alignment.center,
-              children: offsets.map((offset) {
-                final raw = (_waveCtrl.value + offset) % 1.0;
-                final t = Curves.easeOut.transform(raw);
-                final size = lerpDouble(0, width * 1.2, t)!;
-                final opacity = (1 - t).clamp(0.0, 1.0) * 0.18;
-                return Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Theme.of(context).primaryColor.withAlpha((opacity * 255).round()), width: 2),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ),
-    );
+    return WaveRipple(animate: _startAnimating || svc.isDriving);
   }
 
   @override
@@ -250,15 +203,41 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     Stack(
                       alignment: Alignment.center,
                       children: [
-                        if (svc.isDriving) _waves(),
+                        if (_startAnimating || svc.isDriving) _waves(),
                         GestureDetector(
-                          onTap: _startStopDriving,
-                          child: Container(
+                          onTap: () async {
+                            // start local wave animation while requesting native OS permissions
+                            setState(() => _startAnimating = true);
+                            final perms = context.read<PermissionsService>();
+                            // request native camera & precise location dialogs
+                            await perms.requestCamera();
+                            await perms.requestLocation();
+
+                            if (!mounted) return;
+                            // if either required permission is missing, stop animating and inform the user
+                            if (!perms.camera || !perms.location) {
+                              setState(() => _startAnimating = false);
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'camera_location_required'))));
+                              return;
+                            }
+
+                            // permissions granted — toggle driving state (WaveRipple will continue because svc.isDriving is true)
+                            svc.setDriving(!svc.isDriving);
+                            setState(() => _startAnimating = false);
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? t(context, 'monitoring_started') : t(context, 'monitoring_stopped'))));
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 600),
                             width: 100,
                             height: 100,
-                            decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle, boxShadow: [
-                              BoxShadow(color: Theme.of(context).primaryColor.withAlpha(51), blurRadius: 30, offset: const Offset(0, 12))
-                            ]),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(51), blurRadius: 30, offset: const Offset(0, 12)),
+                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(60), blurRadius: svc.isDriving ? 26 : 6, spreadRadius: svc.isDriving ? 2 : 0),
+                              ],
+                            ),
                             child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
                           ),
                         ),

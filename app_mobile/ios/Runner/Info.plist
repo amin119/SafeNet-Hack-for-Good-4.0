@@ -28,6 +28,14 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+
+	<!-- Permission usage descriptions required by iOS to display native permission dialogs -->
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs access to the camera to capture vehicle images for incident reporting and monitoring.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>This app needs your location to provide precise driving monitoring and nearby alerts.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Location access is used to monitor driving and to provide safety alerts while driving.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
