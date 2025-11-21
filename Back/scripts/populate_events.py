@@ -26,6 +26,8 @@ def populate_events():
             session.commit()
         
         # Create sample users with car info
+        
+        
         users = [
             User(
                 email="driver1@test.com",
