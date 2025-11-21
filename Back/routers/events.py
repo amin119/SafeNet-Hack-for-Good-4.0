@@ -1,0 +1,217 @@
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends
+from datetime import datetime
+import uuid
+import json
+from sqlmodel import Session, select
+from db import engine, get_session
+from models import Event, Incident, Device, User
+from storage import save_thumbnail
+from utils import geohash
+
+router = APIRouter()
+
+
+@router.post("/api/v1/snapshots")
+async def upload_snapshot(device_id: str = Form(...), timestamp: str = Form(...), file: UploadFile = File(...)):
+    """Upload a snapshot from a device"""
+    filename = f"{device_id}_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}_{file.filename}"
+    relpath, size = await save_thumbnail(file, filename)
+    return {"path": relpath, "size": size}
+
+
+@router.post("/api/v1/events")
+async def post_event(background_tasks: BackgroundTasks, event: dict):
+    """Post a driving event with geohash calculation and car info enrichment.
+    
+    Input format:
+    {
+        "category": "driver" or "environment",
+        "sub_category": "drowsiness", "emotions", etc.,
+        "device_id": "device_uuid",
+        "latitude": 48.8566,
+        "longitude": 2.3522
+    }
+    
+    Process:
+    1. Validate input
+    2. Fetch device and linked user (car details)
+    3. Calculate geohash from coordinates
+    4. Save event with geohash
+    5. Return event data with car details (for publishing to /events/:geohash)
+    """
+    category = event.get("category")
+    sub_category = event.get("sub_category")
+    device_id = event.get("device_id")
+    latitude = event.get("latitude")
+    longitude = event.get("longitude")
+    
+    # Validate required fields
+    if not all([category, sub_category, device_id, latitude is not None, longitude is not None]):
+        raise HTTPException(
+            status_code=400,
+            detail="category, sub_category, device_id, latitude, and longitude are required"
+        )
+    
+    # Validate category
+    valid_categories = ["driver", "environment"]
+    if category not in valid_categories:
+        raise HTTPException(status_code=400, detail=f"category must be one of {valid_categories}")
+    
+    # Validate sub_category
+    valid_subcategories = {
+        "driver": ["drowsiness", "emotions", "distraction", "driving"],
+        "environment": ["accident", "vehicles"]
+    }
+    if sub_category not in valid_subcategories.get(category, []):
+        raise HTTPException(
+            status_code=400,
+            detail=f"sub_category must be one of {valid_subcategories[category]} for category '{category}'"
+        )
+    
+    # Validate coordinates
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise HTTPException(status_code=400, detail="Invalid coordinates")
+    
+    ts_raw = event.get("timestamp")
+    try:
+        ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")) if ts_raw else datetime.utcnow()
+    except Exception:
+        ts = datetime.utcnow()
+    
+    # Calculate geohash
+    gh = geohash(latitude, longitude, precision=6)
+    
+    # Fetch device and car details
+    car_make = None
+    car_model = None
+    car_color = None
+    driver_id = device_id  # Default to device_id
+    
+    with Session(engine) as session:
+        # Get device
+        device_q = select(Device).where(Device.device_id == device_id)
+        device = session.exec(device_q).first()
+        
+        if device and device.user_id:
+            # Get user (car details)
+            user_q = select(User).where(User.id == device.user_id)
+            user = session.exec(user_q).first()
+            
+            if user:
+                car_make = user.car_make
+                car_model = user.car_model
+                car_color = user.car_color
+                driver_id = f"{device.user_id}"  # Use user_id as driver_id
+        
+        # Store event
+        ev = Event(
+            event_id=str(uuid.uuid4()),
+            device_id=device_id,
+            driver_id=driver_id,
+            category=category,
+            sub_category=sub_category,
+            latitude=latitude,
+            longitude=longitude,
+            geohash=gh,
+            timestamp=ts,
+            payload=json.dumps(event)
+        )
+        session.add(ev)
+        session.commit()
+        session.refresh(ev)
+    
+    # Return event data with car details (for publishing to broker)
+    return {
+        "event_id": ev.event_id,
+        "status": "stored",
+        "geohash": gh,
+        "topic": f"/events/{gh}",
+        # Data to publish to broker
+        "publish_data": {
+            "category": category,
+            "sub_category": sub_category,
+            "latitude": latitude,
+            "longitude": longitude,
+            "car_make": car_make,
+            "car_model": car_model,
+            "car_color": car_color
+        },
+        # Data saved to database
+        "saved_data": {
+            "event_id": ev.event_id,
+            "category": category,
+            "sub_category": sub_category,
+            "latitude": latitude,
+            "longitude": longitude,
+            "geohash": gh,
+            "timestamp": ts.isoformat()
+        }
+    }
+
+
+@router.get("/api/v1/incidents")
+def list_incidents(from_ts: str = Query(None), to_ts: str = Query(None), severity: str = Query(None), 
+                   category: str = Query(None), driver_id: str = Query(None), device_id: str = Query(None),
+                   geohash: str = Query(None)):
+    """List incidents with optional filtering
+    
+    Query parameters:
+    - from_ts: ISO timestamp (e.g., 2025-11-21T00:00:00Z)
+    - to_ts: ISO timestamp
+    - severity: "low", "moderate", "high"
+    - category: "driver" or "environment"
+    - driver_id: Filter by driver/device identifier
+    - device_id: Filter by specific device
+    - geohash: Filter by geohash (location-based)
+    """
+    with Session(engine) as session:
+        q = select(Incident)
+        
+        if from_ts:
+            try:
+                fdt = datetime.fromisoformat(from_ts.replace("Z", "+00:00"))
+                q = q.where(Incident.timestamp >= fdt)
+            except Exception:
+                pass
+        
+        if to_ts:
+            try:
+                tdt = datetime.fromisoformat(to_ts.replace("Z", "+00:00"))
+                q = q.where(Incident.timestamp <= tdt)
+            except Exception:
+                pass
+        
+        if severity:
+            q = q.where(Incident.severity == severity)
+        
+        if category:
+            q = q.where(Incident.category == category)
+        
+        if driver_id:
+            q = q.where(Incident.driver_id == driver_id)
+        
+        if device_id:
+            q = q.where(Incident.device_id == device_id)
+        
+        if geohash:
+            q = q.where(Incident.geohash == geohash)
+        
+        rows = session.exec(q).all()
+        out = []
+        for r in rows:
+            out.append({
+                "id": r.id,
+                "device_id": r.device_id,
+                "driver_id": r.driver_id,
+                "category": r.category,
+                "sub_category": r.sub_category,
+                "location": r.location,
+                "latitude": r.latitude,
+                "longitude": r.longitude,
+                "geohash": r.geohash,
+                "timestamp": r.timestamp.isoformat(),
+                "score": r.score,
+                "severity": r.severity,
+                "thumbnail": r.thumbnail_path,
+            })
+        return out
