@@ -5,12 +5,7 @@ import ssl
 import time
 from typing import List, Dict, Tuple
 
-# --- PRODUCTION CONFIGURATION ---
-# >>>>>> IMPORTANT: REPLACE THESE PLACEHOLDERS WITH YOUR PRIVATE SERVER DETAILS <<<<<<
-BROKER_HOST = "e397e60bce8f4bea88570d6e596d34d1.s1.eu.hivemq.cloud" 
-BROKER_PORT = 8883                 
-MQTT_USERNAME = "hivemq.webclient.1763722536978"               
-MQTT_PASSWORD = "u7T9&%so0iD2*UgIAS<y"               
+             
 
 # --- General Configuration ---
 CLIENT_ID = f"Secure_Geohash_Publisher_{int(time.time())}"
