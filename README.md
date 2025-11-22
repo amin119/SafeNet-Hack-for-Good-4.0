@@ -85,7 +85,7 @@ Nearby vehicles receive:
 - **Visual indicators** showing vehicle description and distance
 - **Route suggestions** to avoid dangerous areas when possible
 
-## 🛠️ Technical Implementation
+##  Technical Implementation
 
 ### **Backend Architecture** (`Back/`)
 
