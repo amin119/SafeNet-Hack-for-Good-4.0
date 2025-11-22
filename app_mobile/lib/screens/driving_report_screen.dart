@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/report_service.dart';
 import '../models/driving_report.dart';
 import 'package:intl/intl.dart';
+import '../services/localization.dart';
 
 class DrivingReportScreen extends StatefulWidget {
   final String? period;
@@ -42,13 +43,13 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F2434),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))),
+  Text(label, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191))),
         const SizedBox(height: 8),
-        Text(value, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18)),
+        Text(value, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800, fontSize: 18)),
       ]),
     );
   }
@@ -56,13 +57,13 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF071226),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: const BackButton(),
         centerTitle: true,
-        title: Text('My Driving Report', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+        title: Text(t(context, 'driving_report'), style: Theme.of(context).appBarTheme.titleTextStyle),
       ),
       body: FutureBuilder<DrivingReport>(
         future: _reportFut,
@@ -76,11 +77,11 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // period chips
               Row(children: [
-                GestureDetector(onTap: () => _setPeriod('7d'), child: _periodChip('Last 7 Days', _currentPeriod == '7d')),
+                GestureDetector(onTap: () => _setPeriod('7d'), child: _periodChip(t(context, 'last_7_days'), _currentPeriod == '7d')),
                 const SizedBox(width: 8),
-                GestureDetector(onTap: () => _setPeriod('month'), child: _periodChip('This Month', _currentPeriod == 'month')),
+                GestureDetector(onTap: () => _setPeriod('month'), child: _periodChip(t(context, 'this_month'), _currentPeriod == 'month')),
                 const SizedBox(width: 8),
-                GestureDetector(onTap: () => _setPeriod('all'), child: _periodChip('All Time', _currentPeriod == 'all')),
+                GestureDetector(onTap: () => _setPeriod('all'), child: _periodChip(t(context, 'all_time'), _currentPeriod == 'all')),
               ]),
               const SizedBox(height: 16),
 
@@ -88,9 +89,9 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: const Color(0xFF0F2434), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(12)),
                 child: Column(children: [
-                  Align(alignment: Alignment.centerLeft, child: Text('Your Safety Score', style: GoogleFonts.inter(color: const Color(0xFF9FAEC3)))),
+                  Align(alignment: Alignment.centerLeft, child: Text(t(context, 'your_safety_score'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191)))),
                   const SizedBox(height: 12),
                   Row(children: [
                     // circular score
@@ -99,9 +100,9 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const SizedBox(height: 6),
-                        Text('${report.safetyScore}/100', style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white)),
+                        Text('${report.safetyScore}/100', style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
                         const SizedBox(height: 6),
-                        Text(report.safetyScore >= 85 ? 'Excellent' : (report.safetyScore >= 65 ? 'Good' : 'Needs Improvement'),
+                        Text(report.safetyScore >= 85 ? t(context, 'excellent') : (report.safetyScore >= 65 ? t(context, 'good') : t(context, 'needs_improvement')),
                             style: GoogleFonts.inter(color: _scoreColor(report.safetyScore))),
                       ]),
                     )
@@ -112,32 +113,36 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
 
               // small stat cards
               Row(children: [
-                Expanded(child: _statCard('Total Distance', '${report.totalDistanceMiles.toStringAsFixed(0)} mi')),
+                Expanded(child: _statCard(t(context, 'total_distance'), '${report.totalDistanceMiles.toStringAsFixed(0)} mi')),
                 const SizedBox(width: 12),
-                Expanded(child: _statCard('Total Trips', '${report.totalTrips}')),
+                Expanded(child: _statCard(t(context, 'total_trips'), '${report.totalTrips}')),
               ]),
               const SizedBox(height: 12),
-              _statCard('Detected Incidents', '${report.detectedIncidents}'),
+              _statCard(t(context, 'detected_incidents'), '${report.detectedIncidents}'),
               const SizedBox(height: 16),
 
               // trend chart card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFF0F2434), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(12)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('Safety Score Over Time', style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
-                    Text('Last 7 Days  +5%', style: GoogleFonts.inter(color: const Color(0xFF19B24A))),
+                    Text(t(context, 'safety_score_over_time'), style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+                    Text('${t(context, 'last_7_days')}  +5%', style: GoogleFonts.inter(color: const Color(0xFF19B24A))),
                   ]),
                   const SizedBox(height: 12),
-                  SizedBox(height: 160, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8.0), child: ScoreLineChart(data: report.scoreTrend))),
+                  SizedBox(
+                      height: 160,
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          child: ScoreLineChart(data: report.scoreTrend, lineColor: Theme.of(context).colorScheme.primary))),
                 ]),
               ),
               const SizedBox(height: 18),
 
               // Recent Trips header
-              Text('Recent Trips', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text(t(context, 'recent_trips'), style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 12),
 
               // recent trips list
@@ -156,10 +161,10 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFE22323) : const Color(0x112B3A51),
+  color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).cardColor.withAlpha(15),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: GoogleFonts.inter(color: active ? Colors.white : const Color(0xFF9FAEC3), fontWeight: FontWeight.w600)),
+  child: Text(label, style: GoogleFonts.inter(color: active ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurface.withAlpha(191), fontWeight: FontWeight.w600)),
     );
   }
 
@@ -196,21 +201,15 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Material(
-        color: const Color(0xFF0F2434),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
         child: ListTile(
-          leading: CircleAvatar(backgroundColor: iconBg, child: Icon(icon, color: Colors.white)),
-          title: Text(t.title, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
-          subtitle: Text('${fmt.format(t.date)} • ${t.duration.inMinutes} min', style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))),
+          leading: CircleAvatar(backgroundColor: iconBg, child: Icon(icon, color: Theme.of(context).colorScheme.onPrimary)),
+          title: Text(t.title, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+          subtitle: Text('${fmt.format(t.date)} • ${t.duration.inMinutes} min', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191))),
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Color.fromARGB(
-          (0.12 * 255).round(),
-          (scoreColor.r * 255.0).round(),
-          (scoreColor.g * 255.0).round(),
-          (scoreColor.b * 255.0).round()),
-        borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: scoreColor.withAlpha(31), borderRadius: BorderRadius.circular(10)),
             child: Text('${t.score}', style: GoogleFonts.inter(color: scoreColor, fontWeight: FontWeight.w800)),
           ),
           onTap: () {
@@ -225,27 +224,31 @@ class _DrivingReportScreenState extends State<DrivingReportScreen> {
 // -- chart painter
 class ScoreLineChart extends StatelessWidget {
   final List<double> data;
-  const ScoreLineChart({super.key, required this.data});
+  final Color lineColor;
+  const ScoreLineChart({super.key, required this.data, required this.lineColor});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _ScoreLinePainter(data: data), size: Size.infinite);
+    return CustomPaint(painter: _ScoreLinePainter(data: data, lineColor: lineColor), size: Size.infinite);
   }
 }
 
 class _ScoreLinePainter extends CustomPainter {
   final List<double> data;
-  _ScoreLinePainter({required this.data});
+  final Color lineColor;
+  _ScoreLinePainter({required this.data, required this.lineColor});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paintLine = Paint()
-      ..color = const Color(0xFFE22323)
+      ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
 
-    final paintFill = Paint()..shader = LinearGradient(colors: [const Color(0x33E22323), Colors.transparent]).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    final paintFill = Paint()
+  ..shader = LinearGradient(colors: [lineColor.withAlpha(51), Colors.transparent])
+          .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 
     final double minY = data.reduce((a, b) => a < b ? a : b);
     final double maxY = data.reduce((a, b) => a > b ? a : b);
@@ -277,7 +280,7 @@ class _ScoreLinePainter extends CustomPainter {
     canvas.drawPath(path, paintLine);
 
     // optional small circles
-    final dotPaint = Paint()..color = const Color(0xFFE22323);
+    final dotPaint = Paint()..color = lineColor;
     for (int i = 0; i < data.length; i++) {
       final x = (i / (data.length - 1)) * size.width;
       final yNorm = (data[i] - minY) / range;

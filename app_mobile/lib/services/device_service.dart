@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum DeviceType { camera, smartwatch }
+enum DeviceType { camera }
 
 class DiscoveredDevice {
   final String id;
@@ -40,14 +40,14 @@ class DeviceService extends ChangeNotifier {
     devices = [];
     notifyListeners();
 
-    // simulate discovery events
+  // simulate discovery events
     await Future.delayed(const Duration(milliseconds: 700));
-    devices.add(DiscoveredDevice(id: 'dev-001', name: type == DeviceType.camera ? 'SafeCam A1' : 'SafeWatch X', type: type));
+  devices.add(DiscoveredDevice(id: 'dev-001', name: 'SafeCam A1', type: type));
     notifyListeners();
 
     // optionally discover another device
     await Future.delayed(const Duration(milliseconds: 900));
-    devices.add(DiscoveredDevice(id: 'dev-002', name: type == DeviceType.camera ? 'SafeCam B2' : 'SafeWatch Y', type: type));
+  devices.add(DiscoveredDevice(id: 'dev-002', name: 'SafeCam B2', type: type));
     notifyListeners();
 
     scanning = false;

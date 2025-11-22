@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
 import '../models/alert_item.dart';
+import '../services/localization.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -27,23 +28,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _onChange() => setState(() {});
 
   Widget _row(AlertItem a) {
+    final cs = Theme.of(context).colorScheme;
     Color bg;
     IconData icon;
     switch (a.type) {
       case 'accident':
-        bg = const Color(0xFF7B1F1F);
+        bg = cs.error;
         icon = Icons.car_crash;
         break;
       case 'traffic':
-        bg = const Color(0xFF7B5E1F);
+        bg = cs.secondary;
         icon = Icons.traffic;
         break;
       case 'roadwork':
-        bg = const Color(0xFF1F7B45);
+  bg = cs.primary.withAlpha(179);
         icon = Icons.construction;
         break;
       default:
-        bg = const Color(0xFF5E6B7B);
+  bg = cs.onSurface.withAlpha(31);
         icon = Icons.location_on;
     }
 
@@ -60,16 +62,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Material(
-        color: const Color(0xFF162433),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
         child: ListTile(
           leading: CircleAvatar(
             backgroundColor: bg,
-            child: Icon(icon, color: Colors.white),
+            child: Icon(icon, color: Theme.of(context).colorScheme.onPrimary),
           ),
-          title: Text(a.title, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white)),
-          subtitle: Text(a.subtitle, style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))),
-          trailing: Text(timeLabel, style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))),
+          title: Text(a.title,
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+          subtitle: Text(a.subtitle,
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191))),
+          trailing: Text(timeLabel,
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191))),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -80,12 +85,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final history = svc.history;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFF071226),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('Notification History', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+        title: Text(t(context, 'notification_history'), style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: cs.onSurface)),
         leading: BackButton(),
       ),
       body: Padding(
@@ -94,7 +100,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             Expanded(
               child: history.isEmpty
-                  ? Center(child: Text('No history yet', style: GoogleFonts.inter(color: const Color(0xFF9FAEC3))))
+                  ? Center(child: Text(t(context, 'no_history_yet'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191))))
                   : ListView.builder(
                       itemCount: history.length,
                       itemBuilder: (_, i) => _row(history[i]),
@@ -105,7 +111,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               children: [
                 TextButton(
                   onPressed: () => svc.clearHistory(),
-                  child: Text('Clear History', style: GoogleFonts.inter(color: const Color(0xFFEF4444))),
+                  child: Text(t(context, 'clear_history'), style: GoogleFonts.inter(color: cs.error)),
                 )
               ],
             )

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/alert_item.dart';
 import 'package:uuid/uuid.dart';
+import 'notification_service.dart';
 
 class AlertService extends ChangeNotifier {
   AlertService._internal() {
@@ -34,6 +35,21 @@ class AlertService extends ChangeNotifier {
   void addAlert(AlertItem a) {
     _activeAlerts.insert(0, a);
     notifyListeners();
+    // Fire a local notification for critical alerts if notification service is ready
+    try {
+      if (NotificationService().isInitialized) {
+        if (a.type == 'accident') {
+          // parse distance if possible (e.g. '500m')
+          final digits = RegExp(r"(\d+)").firstMatch(a.distance);
+          final meters = digits != null ? int.tryParse(digits.group(0) ?? '500') ?? 500 : 500;
+          NotificationService().showAccidentAheadAlert(meters: meters);
+        } else {
+          NotificationService().showHighRiskAlert(title: a.title, body: a.subtitle, data: {'type': a.type});
+        }
+      }
+    } catch (_) {
+      // ignore notification failures; app should still function
+    }
   }
 
   void setDriving(bool v) {

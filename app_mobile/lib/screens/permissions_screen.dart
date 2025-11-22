@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/permissions_service.dart';
+import '../services/localization.dart';
 
 class PermissionsScreen extends StatelessWidget {
   const PermissionsScreen({super.key});
 
-  Widget _row(IconData icon, String title, String subtitle) {
+  Widget _row(BuildContext context, IconData icon, String title, String subtitle) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14.0),
       child: Row(
@@ -15,17 +16,17 @@ class PermissionsScreen extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(999)),
-            child: Center(child: Icon(icon, color: const Color(0xFFEF4444))),
+            decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(999)),
+            child: Center(child: Icon(icon, color: Theme.of(context).primaryColor)),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text(title, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
                 const SizedBox(height: 6),
-                Text(subtitle, style: GoogleFonts.inter(color: const Color(0xFF94A0B6))),
+                Text(subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
               ],
             ),
           ),
@@ -38,7 +39,7 @@ class PermissionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final perms = context.watch<PermissionsService>();
     return Scaffold(
-      backgroundColor: const Color(0xFF0D122B),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -53,13 +54,13 @@ class PermissionsScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(999)),
-                child: const Icon(Icons.shield, color: Color(0xFFEF4444), size: 32),
+                decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(999)),
+                child: Icon(Icons.shield, color: Theme.of(context).primaryColor, size: 32),
               ),
               const SizedBox(height: 18),
-              Text('Permissions Required', style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text(t(context, 'permissions_required'), style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 12),
-              Text('To keep you safe on the road, SafeNet needs a few permissions to function correctly.', textAlign: TextAlign.center, style: GoogleFonts.inter(color: const Color(0xFF94A0B6))),
+              Text(t(context, 'permissions_description'), textAlign: TextAlign.center, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
               const SizedBox(height: 22),
 
               // list
@@ -67,13 +68,11 @@ class PermissionsScreen extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      _row(Icons.location_on_outlined, 'Location Access', 'Needed to detect your position relative to road risks and provide real-time alerts for nearby dangers.'),
-                      const Divider(color: Color(0xFF1B2433)),
-                      _row(Icons.videocam_outlined, 'Camera Access', 'Required for dashcam functionality to record incidents and analyze road conditions ahead.'),
-                      const Divider(color: Color(0xFF1B2433)),
-                      _row(Icons.mic_none, 'Microphone Access', 'Used to listen for emergency vehicle sirens and other critical audio cues to enhance your awareness.'),
-                      const Divider(color: Color(0xFF1B2433)),
-                      _row(Icons.notifications_none, 'Notifications', 'Essential for delivering immediate, critical safety alerts directly to your device.'),
+                      _row(context, Icons.location_on_outlined, t(context, 'location_access'), t(context, 'location_access_sub')),
+                      Divider(color: Theme.of(context).dividerColor),
+                      _row(context, Icons.videocam_outlined, t(context, 'camera_access'), t(context, 'camera_access_sub')),
+                      Divider(color: Theme.of(context).dividerColor),
+                      _row(context, Icons.notifications_none, t(context, 'notifications_access'), t(context, 'notifications_access_sub')),
                     ],
                   ),
                 ),
@@ -85,24 +84,25 @@ class PermissionsScreen extends StatelessWidget {
                 height: 64,
                 child: ElevatedButton(
                   onPressed: () async {
-                    await perms.requestAll();
-                    // after enabling, proceed to next step (Profile Setup)
+                    // Request the native notifications permission directly so the OS popup appears
+                    await perms.requestNotifications();
                     if (!context.mounted) return;
+                    // proceed to profile setup (we persist the user's choice inside PermissionsService)
                     Navigator.of(context).pushReplacementNamed('/profile');
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEF4444),
+                    backgroundColor: Theme.of(context).primaryColor,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                     elevation: 18,
-                      shadowColor: const Color.fromRGBO(239, 68, 68, 0.35),
+                      shadowColor: Theme.of(context).primaryColor.withAlpha(89),
                   ),
-                  child: Text('Enable Permissions', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                  child: Text(t(context, 'enable_permissions'), style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
               ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: Text('Do It Later', style: GoogleFonts.inter(color: const Color(0xFF94A0B6))),
+                child: Text(t(context, 'do_it_later'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
               ),
             ],
           ),

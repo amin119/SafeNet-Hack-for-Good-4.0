@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/settings_service.dart';
+import '../services/localization.dart';
 
 class CreateAccountScreen extends StatefulWidget {
   const CreateAccountScreen({super.key});
@@ -29,12 +30,12 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     super.dispose();
   }
 
-  InputDecoration _input(String hint, {IconData? leading, Widget? trailing}) => InputDecoration(
+  InputDecoration _input(BuildContext context, String hint, {IconData? leading, Widget? trailing}) => InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.inter(color: const Color(0xFF7E8EA0)),
+  hintStyle: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
         filled: true,
-        fillColor: const Color(0x1A122033),
-        prefixIcon: leading != null ? Icon(leading, color: const Color(0xFF7E8EA0)) : null,
+  fillColor: Theme.of(context).cardColor.withAlpha(15),
+  prefixIcon: leading != null ? Icon(leading, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)) : null,
         suffixIcon: trailing,
         contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -44,15 +45,21 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     final auth = context.read<AuthService>();
     if (!_formKey.currentState!.validate()) return;
     if (!_agree) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You must accept the terms to continue.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'accept_terms') )));
       return;
     }
 
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
+    // additional validations (email format already checked by validator; ensure password strength)
+    if (password.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'password_length'))));
+      return;
+    }
+
     // Use provider-managed AuthService
-    final ok = await auth.register(email: email, password: password);
+  final ok = await auth.register(email: email, password: password, confirmPassword: _confirmCtrl.text);
 
     if (ok) {
       if (!mounted) return;
@@ -65,7 +72,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       Navigator.of(context).pushReplacementNamed('/profile');
     } else {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registration failed')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'registration_failed'))));
     }
   }
 
@@ -73,7 +80,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D122B),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -83,7 +90,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -91,15 +98,15 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               // icon
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.shield, color: Colors.white, size: 36),
+                decoration: BoxDecoration(color: Theme.of(context).primaryColor, borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.shield, color: Theme.of(context).colorScheme.onPrimary, size: 36),
               ),
               const SizedBox(height: 18),
-              Text('Create Account', style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text(t(context, 'create_account'), style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 8),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: w * 0.86),
-                child: Text('Join SafeNet and contribute to a safer road for everyone.', textAlign: TextAlign.center, style: GoogleFonts.inter(color: const Color(0xFF94A0B6), fontSize: 15)),
+                child: Text(t(context, 'join_safenet'), textAlign: TextAlign.center, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179), fontSize: 15)),
               ),
 
               const SizedBox(height: 22),
@@ -109,46 +116,46 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Email', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text(t(context, 'email_hint'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
-                      style: GoogleFonts.inter(color: Colors.white),
-                      decoration: _input('you@example.com', leading: Icons.mail_outline),
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: _input(context, t(context, 'email_hint'), leading: Icons.mail_outline),
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Email required';
-                        if (!RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").hasMatch(v.trim())) return 'Enter a valid email';
+                        if (v == null || v.trim().isEmpty) return t(context, 'email_required');
+                        if (!RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").hasMatch(v.trim())) return t(context, 'enter_valid_email');
                         return null;
                       },
                     ),
 
                     const SizedBox(height: 14),
-                    Text('Password', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text(t(context, 'password_hint'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _passwordCtrl,
                       obscureText: _obscure1,
-                      style: GoogleFonts.inter(color: Colors.white),
-                      decoration: _input('Enter your password', leading: Icons.lock_outline, trailing: IconButton(icon: Icon(_obscure1 ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF7E8EA0)), onPressed: () => setState(() => _obscure1 = !_obscure1))),
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: _input(context, t(context, 'password_hint'), leading: Icons.lock_outline, trailing: IconButton(icon: Icon(_obscure1 ? Icons.visibility_off : Icons.visibility, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)), onPressed: () => setState(() => _obscure1 = !_obscure1))),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Password required';
-                        if (v.length < 8) return 'Password must be at least 8 characters';
+                        if (v == null || v.isEmpty) return t(context, 'password_required');
+                        if (v.length < 8) return t(context, 'password_length');
                         return null;
                       },
                     ),
 
                     const SizedBox(height: 14),
-                    Text('Confirm Password', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text(t(context, 'password_hint'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _confirmCtrl,
                       obscureText: _obscure2,
-                      style: GoogleFonts.inter(color: Colors.white),
-                      decoration: _input('Confirm your password', leading: Icons.lock_outline, trailing: IconButton(icon: Icon(_obscure2 ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF7E8EA0)), onPressed: () => setState(() => _obscure2 = !_obscure2))),
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: _input(context, t(context, 'password_hint'), leading: Icons.lock_outline, trailing: IconButton(icon: Icon(_obscure2 ? Icons.visibility_off : Icons.visibility, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)), onPressed: () => setState(() => _obscure2 = !_obscure2))),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Please confirm your password';
-                        if (v != _passwordCtrl.text) return 'Passwords do not match';
+                        if (v == null || v.isEmpty) return t(context, 'password_required');
+                        if (v != _passwordCtrl.text) return t(context, 'passwords_no_match');
                         return null;
                       },
                     ),
@@ -160,17 +167,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         Checkbox(
                           value: _agree,
                           onChanged: (v) => setState(() => _agree = v ?? false),
-                          fillColor: WidgetStateProperty.all(const Color(0xFFEF4444)),
+                          fillColor: WidgetStateProperty.all(Theme.of(context).primaryColor),
                         ),
                         Expanded(
                           child: RichText(
                             text: TextSpan(children: [
-                              TextSpan(text: 'I agree to the ', style: GoogleFonts.inter(color: const Color(0xFF94A0B6))),
-                              TextSpan(text: 'Terms of Service ', style: GoogleFonts.inter(color: const Color(0xFFEF4444), fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () {
+                              TextSpan(text: t(context, 'i_agree_prefix'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179))),
+                              TextSpan(text: t(context, 'terms_of_service'), style: GoogleFonts.inter(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () {
                                 // TODO: open terms
                               }),
-                              TextSpan(text: 'and ', style: GoogleFonts.inter(color: const Color(0xFF94A0B6))),
-                              TextSpan(text: 'Privacy Policy.', style: GoogleFonts.inter(color: const Color(0xFFEF4444), fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () {
+                              TextSpan(text: t(context, 'and_word'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179))),
+                              TextSpan(text: t(context, 'privacy_policy'), style: GoogleFonts.inter(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w700), recognizer: TapGestureRecognizer()..onTap = () {
                                 // TODO: open privacy
                               }),
                             ]),
@@ -189,13 +196,13 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         child: ElevatedButton(
                           onPressed: context.watch<AuthService>().isLoading ? null : _submit,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFEF4444),
+                            backgroundColor: Theme.of(context).primaryColor,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             elevation: 12,
                           ),
                           child: context.watch<AuthService>().isLoading
-                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : Text('Create Account', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
+                              ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary, strokeWidth: 2))
+                              : Text(t(context, 'create_account'), style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
                         ),
                       ),
                     ),
@@ -206,7 +213,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         onPressed: () {
                           Navigator.of(context).pushReplacementNamed('/signin');
                         },
-                        child: Text.rich(TextSpan(text: 'Already have an account? ', style: GoogleFonts.inter(color: const Color(0xFF94A0B6)), children: [TextSpan(text: 'Log in', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700))])),
+                        child: Text.rich(TextSpan(text: t(context, 'already_have_account'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179)), children: [TextSpan(text: t(context, 'login'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700))])),
                       ),
                     ),
                   ],

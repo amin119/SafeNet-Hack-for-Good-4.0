@@ -1,6 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/localization.dart';
+import '../widgets/wave_ripple.dart';
+import '../widgets/app_logo.dart';
 // Uses named routes defined in main.dart
 
 class GetStartedScreen extends StatelessWidget {
@@ -15,29 +18,22 @@ class GetStartedScreen extends StatelessWidget {
         children: [
           // Gradient background
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
-                  Color(0xFF0D122B),
-                  Color(0xFF0D122B),
-                  Color(0x001A202C),
+                  Theme.of(context).scaffoldBackgroundColor,
+                  Theme.of(context).scaffoldBackgroundColor,
+                  Theme.of(context).cardColor.withAlpha(5),
                 ],
-                stops: [0.0, 0.6, 1.0],
+                stops: const [0.0, 0.6, 1.0],
               ),
             ),
           ),
-          // Ripple circles
+          // Ripple circles (shared widget)
           Positioned.fill(
-            child: Stack(
-              children: const [
-                _Ripple(delay: Duration(seconds: 0)),
-                _Ripple(delay: Duration(seconds: 1)),
-                _Ripple(delay: Duration(seconds: 2)),
-                _Ripple(delay: Duration(seconds: 3)),
-              ],
-            ),
+            child: WaveRipple(),
           ),
           SafeArea(
             child: Padding(
@@ -47,18 +43,12 @@ class GetStartedScreen extends StatelessWidget {
                   // header
                   Row(
                     children: [
-                      Container(
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        padding: const EdgeInsets.all(6),
-                        child: const Icon(Icons.report, color: Colors.white, size: 22),
-                      ),
+                      // App logo (uses asset when available)
+                      const AppLogo(size: 34),
                       const SizedBox(width: 12),
-                      Text('SafeNet',
-                          style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700, fontSize: 18, color: Colors.white)),
+            Text('SafeNet',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, fontSize: 18, color: Theme.of(context).colorScheme.onSurface)),
                     ],
                   ),
 
@@ -74,17 +64,17 @@ class GetStartedScreen extends StatelessWidget {
                           fontSize: w < 360 ? 34 : 44,
                           height: 1.02,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 20),
                       ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: w * 0.82),
                         child: Text(
-                          'Join the V2X safety mesh. Receive real-time alerts on driving risks and help create a safer driving environment for everyone.',
+                          t(context, 'join_safenet'),
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
-                            color: const Color(0xFF9FA9BB),
+                            color: Theme.of(context).colorScheme.onSurface.withAlpha(179),
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -103,17 +93,17 @@ class GetStartedScreen extends StatelessWidget {
                                 Navigator.of(context).pushNamed('/permissions');
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFEF4444),
+                                backgroundColor: Theme.of(context).primaryColor,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 elevation: 18,
-                                shadowColor: const Color.fromRGBO(239, 68, 68, 0.45),
+                                shadowColor: Theme.of(context).primaryColor.withAlpha(115),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text('Get Started',
+                                  Text(t(context, 'get_started'),
                                       style: GoogleFonts.inter(
                                           fontSize: 18, fontWeight: FontWeight.w800)),
                                   const SizedBox(width: 12),
@@ -131,13 +121,13 @@ class GetStartedScreen extends StatelessWidget {
                         },
                         child: Text.rich(
                           TextSpan(
-                            text: 'Already have an account? ',
-                            style: GoogleFonts.inter(color: const Color(0xFF9AA3B6)),
+                            text: t(context, 'already_have_account'),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(179)),
                             children: [
                               TextSpan(
-                                text: 'Sign In',
+                                text: t(context, 'login'),
                                 style: GoogleFonts.inter(
-                                  color: Colors.white,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontWeight: FontWeight.w600,
                                   decoration: TextDecoration.underline,
                                 ),
@@ -156,60 +146,6 @@ class GetStartedScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Ripple extends StatefulWidget {
-  final Duration delay;
-  const _Ripple({required this.delay});
-
-  @override
-  State<_Ripple> createState() => _RippleState();
-}
-
-class _RippleState extends State<_Ripple> with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 6));
-    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    Future.delayed(widget.delay, () {
-      if (mounted) _ctrl.repeat();
-    });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = MediaQuery.of(context).size;
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, child) {
-        final t = _anim.value;
-        final size = lerpDouble(0, screen.width * 1.15, t)!;
-        final opacity = (1.0 - t).clamp(0.0, 1.0) * 0.18;
-        return Center(
-          child: IgnorePointer(
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Color.fromRGBO(239, 68, 68, opacity), width: 2),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
