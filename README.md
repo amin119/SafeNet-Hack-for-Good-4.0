@@ -55,7 +55,7 @@ Our XGBoost-powered model analyzes real-time sensor data to classify driving beh
 - **Output**: Probability scores for each driving state + confidence levels
 - **Location**: `Back/Ai_models/Driver/driving_state_detection/models/xgboost_model.joblib`
 
-## 🗺️ How the Real-Time Alert System Works
+##  How the Real-Time Alert System Works
 
 ### **Step 1: Data Collection**
 Mobile devices continuously collect:
