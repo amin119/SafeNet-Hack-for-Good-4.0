@@ -8,12 +8,28 @@ class SettingsService extends ChangeNotifier {
   bool inCarCamera = true;
   // store selected car color as a named value (e.g. 'red', 'white')
   String carColor = 'silver';
+  // persisted car make/model
+  String carMake = '';
+  String carModel = '';
+  // license plate (stored encrypted elsewhere)
+  String licensePlate = '';
   bool hapticFeedback = true;
   bool locationSharing = true;
+  // Emergency contact number (user provided)
+  String emergencyNumber = '';
+  // Emergency contact person name
+  String emergencyContactName = '';
+  // Medical condition flags (loaded from preferences)
+  bool medicalDiabetes = false;
+  bool medicalSevereAllergies = false;
+  bool medicalEpilepsy = false;
+  String medicalOther = '';
 
   // Theme preference: true = dark, false = light
   bool isDark = true;
   String locale = 'en';
+  // Birth date saved from profile setup (ISO-8601 string in prefs)
+  DateTime? birthDate;
 
   double volume = 0.5;
   int alertTypes = 5;
@@ -26,12 +42,24 @@ class SettingsService extends ChangeNotifier {
     email = p.getString('email') ?? email;
     inCarCamera = p.getBool('inCarCamera') ?? inCarCamera;
   carColor = p.getString('carColor') ?? carColor;
+  carMake = p.getString('carMake') ?? carMake;
+  carModel = p.getString('carModel') ?? carModel;
     hapticFeedback = p.getBool('hapticFeedback') ?? hapticFeedback;
     locationSharing = p.getBool('locationSharing') ?? locationSharing;
     volume = p.getDouble('volume') ?? volume;
     alertTypes = p.getInt('alertTypes') ?? alertTypes;
     isDark = p.getBool('isDark') ?? isDark;
-    locale = p.getString('locale') ?? locale;
+  locale = p.getString('locale') ?? locale;
+  final bd = p.getString('birthDate');
+  birthDate = bd == null ? null : DateTime.tryParse(bd);
+    emergencyNumber = p.getString('emergencyNumber') ?? emergencyNumber;
+    emergencyContactName = p.getString('emergencyContactName') ?? emergencyContactName;
+    // medical flags and free-text
+    medicalDiabetes = p.getBool('medical_diabetes') ?? false;
+    medicalSevereAllergies = p.getBool('medical_severeAllergies') ?? false;
+    medicalEpilepsy = p.getBool('medical_epilepsy') ?? false;
+    medicalOther = p.getString('medical_other') ?? '';
+    licensePlate = p.getString('licensePlate') ?? licensePlate;
     notifyListeners();
   }
 
@@ -101,6 +129,73 @@ class SettingsService extends ChangeNotifier {
     locale = v;
     _saveString('locale', v);
     notifyListeners();
+  }
+
+  // Profile-related setters
+  void setLicensePlate(String v) {
+    licensePlate = v;
+    _saveString('licensePlate', v);
+    notifyListeners();
+  }
+
+  void setCarMake(String v) {
+    carMake = v;
+    _saveString('carMake', v);
+    notifyListeners();
+  }
+
+  void setCarModel(String v) {
+    carModel = v;
+    _saveString('carModel', v);
+    notifyListeners();
+  }
+
+  void setEmergencyNumber(String v) {
+    emergencyNumber = v;
+    _saveString('emergencyNumber', v);
+    notifyListeners();
+  }
+
+  void setEmergencyContactName(String v) {
+    emergencyContactName = v;
+    _saveString('emergencyContactName', v);
+    notifyListeners();
+  }
+
+  /// Persist the user's birth date. Passing `null` clears the stored value.
+  Future<void> setBirthDate(DateTime? v) async {
+    birthDate = v;
+    final p = await SharedPreferences.getInstance();
+    if (v == null) {
+      await p.remove('birthDate');
+    } else {
+      await p.setString('birthDate', v.toIso8601String());
+    }
+    notifyListeners();
+  }
+
+  void setMedicalConditions({bool? diabetes, bool? severeAllergies, bool? epilepsy, String? other}) {
+    if (diabetes != null) {
+      medicalDiabetes = diabetes;
+      _saveBool('medical_diabetes', diabetes);
+    }
+    if (severeAllergies != null) {
+      medicalSevereAllergies = severeAllergies;
+      _saveBool('medical_severeAllergies', severeAllergies);
+    }
+    if (epilepsy != null) {
+      medicalEpilepsy = epilepsy;
+      _saveBool('medical_epilepsy', epilepsy);
+    }
+    if (other != null) {
+      medicalOther = other;
+      _saveString('medical_other', other);
+    }
+    notifyListeners();
+  }
+
+  void setShareCrashData(bool v) {
+    _saveBool('shareCrashData', v);
   }
 
   void setVolume(double v) {
