@@ -14,7 +14,7 @@ from schemas import (
     AlertCustomizationIn,
 )
 from fastapi import BackgroundTasks
-from utils.email import send_password_reset_email
+# from utils.email import send_password_reset_email
 import os
 import uuid
 from datetime import timedelta
@@ -163,6 +163,6 @@ def password_reset_request(payload: dict, background_tasks: BackgroundTasks, ses
     # schedule email sending
     reset_url_base = os.getenv("RESET_URL_BASE", "http://localhost:3000/reset-password")
     reset_url = f"{reset_url_base}?token={token}&uid={user.id}"
-    background_tasks.add_task(send_password_reset_email, to_email=user.email, reset_link=reset_url)
+    # background_tasks.add_task(send_password_reset_email, to_email=user.email, reset_link=reset_url)
     return {"status": "ok"}
 

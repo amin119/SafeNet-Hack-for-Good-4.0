@@ -97,14 +97,6 @@ app.include_router(events_router)
 app.include_router(devices_router)
 app.include_router(alerts_router)
 app.include_router(users_router)
-from routers.vehicles import router as vehicles_router
-app.include_router(vehicles_router)
-from routers.devices import router as devices_router
-app.include_router(devices_router)
-from routers.notifications import router as notifications_router
-app.include_router(notifications_router)
-from routers.sessions import router as sessions_router
-app.include_router(sessions_router)
 
 
 
