@@ -20,6 +20,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String _carColor = 'silver';
   bool _shareLocation = true;
   bool _shareCrash = false;
+  // driver details additions
+  final _otherConditionsCtrl = TextEditingController();
+  final _emergencyNumberCtrl = TextEditingController();
+  final _emergencyNameCtrl = TextEditingController();
+  DateTime? _birthDate;
+  bool _diabetes = false;
+  bool _severeAllergies = false;
+  bool _epilepsy = false;
 
   @override
   void dispose() {
@@ -28,8 +36,37 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _makeCtrl.dispose();
     _modelCtrl.dispose();
     _plateCtrl.dispose();
+    _otherConditionsCtrl.dispose();
+    _emergencyNumberCtrl.dispose();
+    _emergencyNameCtrl.dispose();
     super.dispose();
   }
+
+  @override
+  void initState() {
+    super.initState();
+    // Populate controllers from SettingsService after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = context.read<SettingsService>();
+      _fullNameCtrl.text = s.name;
+      _emailCtrl.text = s.email;
+      _makeCtrl.text = s.carMake;
+      _modelCtrl.text = s.carModel;
+      _plateCtrl.text = s.licensePlate;
+      _otherConditionsCtrl.text = s.medicalOther;
+      _emergencyNumberCtrl.text = s.emergencyNumber;
+      _emergencyNameCtrl.text = s.emergencyContactName;
+      setState(() {
+        _carColor = s.carColor;
+        _birthDate = s.birthDate;
+        _diabetes = s.medicalDiabetes;
+        _severeAllergies = s.medicalSevereAllergies;
+        _epilepsy = s.medicalEpilepsy;
+      });
+    });
+  }
+
+  String _formatDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   InputDecoration _inputDecoration(BuildContext context, String hint) => InputDecoration(
         hintText: hint,
@@ -42,8 +79,34 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _sectionTitle(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(top: 22.0, bottom: 12),
-        child: Text(text, style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+    child: Text(text, style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
       );
+
+  // Helper to render car color swatches
+  Widget _colorCircle(String id, Color color) {
+    final selected = _carColor == id;
+    return GestureDetector(
+      onTap: () => setState(() => _carColor = id),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: selected ? Theme.of(context).scaffoldBackgroundColor : Colors.transparent, width: 3),
+        ),
+        child: selected
+            ? Center(
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +214,82 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               const SizedBox(height: 8),
               TextField(controller: _emailCtrl, decoration: _inputDecoration(context, t(context, 'enter_email_address'))),
 
+              const SizedBox(height: 16),
+              // Birth date picker (replaces age group)
+              Text('Birth date', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () async {
+                  final now = DateTime.now();
+                  final initial = _birthDate ?? DateTime(now.year - 25, now.month, now.day);
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: initial,
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime.now(),
+                  );
+                  if (picked != null) setState(() => _birthDate = picked);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(8)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(_birthDate == null ? 'Select your birth date' : _formatDate(_birthDate!), style: GoogleFonts.inter(color: _birthDate == null ? Theme.of(context).colorScheme.onSurface.withAlpha(150) : Theme.of(context).colorScheme.onSurface)),
+                      const Icon(Icons.calendar_today, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // Medical Conditions
+              Text('Medical Conditions', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+              const SizedBox(height: 8),
+              Text('Relevant in an emergency. Shared only with first responders.', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(180))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: Text('Diabetes', style: GoogleFonts.inter())),
+                  Switch.adaptive(value: _diabetes, onChanged: (v) => setState(() => _diabetes = v)),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text('Severe Allergies', style: GoogleFonts.inter())),
+                  Switch.adaptive(value: _severeAllergies, onChanged: (v) => setState(() => _severeAllergies = v)),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text('Epilepsy / Seizures', style: GoogleFonts.inter())),
+                  Switch.adaptive(value: _epilepsy, onChanged: (v) => setState(() => _epilepsy = v)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: _otherConditionsCtrl, decoration: _inputDecoration(context, 'Other specific conditions (e.g. Penicillin allergy)')),
+              const SizedBox(height: 12),
+              // Emergency contact name
+              Text('Primary contact name', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _emergencyNameCtrl,
+                decoration: _inputDecoration(context, 'Contact name (e.g. Jane Doe)'),
+              ),
+              const SizedBox(height: 12),
+              // Emergency contact number
+              Text('Emergency number to call', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _emergencyNumberCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: _inputDecoration(context, 'Emergency number (e.g. +1 555 555 5555)'),
+              ),
+              const SizedBox(height: 12),
+              const SizedBox(height: 12),
+
               // Vehicle info
               _sectionTitle(context, t(context, 'vehicle_information')),
               Text(
@@ -177,24 +316,29 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
               const SizedBox(height: 12),
 
-              // Car color selection
+              // Car color selection (visual pills)
               Text(t(context, 'car_color'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ['silver', 'black', 'white', 'red', 'blue', 'green', 'yellow'].map((c) {
-                  final selected = _carColor == c;
-                  return ChoiceChip(
-                    label: Text(c, style: GoogleFonts.inter(color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _carColor = c),
-                    selectedColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).cardColor,
-                  );
-                }).toList(),
+              Row(
+                children: [
+                  _colorCircle('silver', Colors.grey[350]!),
+                  const SizedBox(width: 8),
+                  _colorCircle('black', Colors.black),
+                  const SizedBox(width: 8),
+                  _colorCircle('white', Colors.white),
+                  const SizedBox(width: 8),
+                  _colorCircle('red', const Color(0xFFE53935)),
+                  const SizedBox(width: 8),
+                  _colorCircle('blue', const Color(0xFF1E88E5)),
+                  const SizedBox(width: 8),
+                  _colorCircle('green', const Color(0xFF43A047)),
+                  const SizedBox(width: 8),
+                  _colorCircle('yellow', const Color(0xFFFFEB3B)),
+                ],
               ),
               const SizedBox(height: 12),
 
+              
               Text(t(context, 'license_plate'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               TextField(controller: _plateCtrl, decoration: _inputDecoration(context, t(context, 'enter_license_plate'))),
@@ -260,6 +404,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       if (_emailCtrl.text.trim().isNotEmpty) settings.setEmail(_emailCtrl.text.trim());
                       // persist selected car color
                       settings.setCarColor(_carColor);
+                      // persist make/model
+                      if (_makeCtrl.text.trim().isNotEmpty) settings.setCarMake(_makeCtrl.text.trim());
+                      if (_modelCtrl.text.trim().isNotEmpty) settings.setCarModel(_modelCtrl.text.trim());
+                      // persist additional profile fields
+                      settings.setBirthDate(_birthDate);
+                      settings.setMedicalConditions(
+                        diabetes: _diabetes,
+                        severeAllergies: _severeAllergies,
+                        epilepsy: _epilepsy,
+                        other: _otherConditionsCtrl.text.trim().isEmpty ? null : _otherConditionsCtrl.text.trim(),
+                      );
+                      if (_emergencyNameCtrl.text.trim().isNotEmpty) settings.setEmergencyContactName(_emergencyNameCtrl.text.trim());
+                      if (_emergencyNumberCtrl.text.trim().isNotEmpty) settings.setEmergencyNumber(_emergencyNumberCtrl.text.trim());
+                      settings.setLicensePlate(_plateCtrl.text.trim());
+                      settings.setShareCrashData(_shareCrash);
+                      settings.setLocationSharing(_shareLocation);
 
                       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
                     },
