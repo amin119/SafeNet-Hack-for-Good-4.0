@@ -3,6 +3,7 @@ from typing import List, Dict, Any
 from sqlmodel import select
 from models import Device, Incident, Event, AdminSettings
 from rules import compute_risk
+from datetime import datetime
 
 
 def list_drivers(session) -> List[Dict[str, Any]]:
@@ -466,3 +467,65 @@ def update_settings(session, data: Dict[str, Any]) -> Dict[str, Any]:
     session.commit()
     session.refresh(s)
     return get_settings(session)
+
+
+def list_events(session, device_id: str = None, category: str = None, sub_category: str = None, limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+    """List events with optional filters.
+    
+    Args:
+        session: Database session
+        device_id: Filter by device_id
+        category: Filter by category (driver/environment)
+        sub_category: Filter by sub_category
+        limit: Max results to return
+        offset: Pagination offset
+    
+    Returns:
+        Dict with total count and paginated events list
+    """
+    # Build query
+    q = select(Event)
+    
+    if device_id:
+        q = q.where(Event.device_id == device_id)
+    
+    if category:
+        q = q.where(Event.category == category)
+    
+    if sub_category:
+        q = q.where(Event.sub_category == sub_category)
+    
+    # Order by timestamp descending (newest first)
+    q = q.order_by(Event.timestamp.desc())
+    
+    # Get total count
+    all_events = session.exec(q).all()
+    total_count = len(all_events)
+    
+    # Apply pagination
+    events = all_events[offset:offset + limit]
+    
+    # Format output
+    out = []
+    for e in events:
+        out.append({
+            "id": e.id,
+            "event_id": e.event_id,
+            "device_id": e.device_id,
+            "driver_id": e.driver_id,
+            "category": e.category,
+            "sub_category": e.sub_category,
+            "latitude": e.latitude,
+            "longitude": e.longitude,
+            "geohash": e.geohash,
+            "timestamp": e.timestamp.isoformat(),
+            "location": e.location,
+        })
+    
+    return {
+        "total": total_count,
+        "limit": limit,
+        "offset": offset,
+        "count": len(out),
+        "events": out,
+    }
