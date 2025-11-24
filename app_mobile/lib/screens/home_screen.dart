@@ -412,9 +412,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _addRelayMessage(String m) {
     final ts = DateTime.now().toIso8601String();
-    _relayMessages.insert(0, '[$ts] $m');
+    _relayMessages.insert(0, '[$ts] ${_shortPreview(m, 400)}');
     if (_relayMessages.length > 200) _relayMessages.removeRange(200, _relayMessages.length);
     _addRelayLog('Received message');
+
     // add to app history so it appears on the History screen
     try {
       svc.addHistoryFromRelay(m);
@@ -422,9 +423,73 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       print('[RELAY] Failed to add to history: $e');
     }
 
-    // show a short popup to the user
+    // If payload is JSON and contains driver/device fields, build a readable
+    // sentence and create an AlertItem so it appears in the active alert card.
+    try {
+      var parsed = jsonDecode(m);
+      if (parsed is Map) {
+        // relay server may wrap the actual event in a `payload` field
+        if (parsed.containsKey('payload') && parsed['payload'] is Map) {
+          parsed = parsed['payload'];
+        }
+        final category = parsed['category']?.toString() ?? '';
+        final sub = parsed['sub_category']?.toString() ?? parsed['subCategory']?.toString() ?? '';
+        final device = parsed['device_id']?.toString() ?? '';
+        final lat = parsed['latitude']?.toString() ?? '';
+        final lon = parsed['longitude']?.toString() ?? '';
+        final geohash = parsed['geohash']?.toString() ?? '';
+        final timestamp = parsed['timestamp']?.toString() ?? ts;
+        final make = parsed['car_make']?.toString() ?? '';
+        final model = parsed['car_model']?.toString() ?? '';
+        final color = parsed['car_color']?.toString() ?? '';
+
+        // Build a front-facing sentence as requested
+        final buffer = StringBuffer();
+        if (category.isNotEmpty) {
+          buffer.write('${category[0].toUpperCase()}${category.substring(1)}');
+        } else {
+          buffer.write('Event');
+        }
+        if (sub.isNotEmpty) buffer.write(' - $sub');
+        buffer.write(': ');
+        if (device.isNotEmpty) buffer.write('device $device reported ');
+        if (make.isNotEmpty || model.isNotEmpty) {
+          buffer.write('${make.isNotEmpty ? make + ' ' : ''}${model.isNotEmpty ? model : ''}');
+        } else {
+          buffer.write('a vehicle');
+        }
+        if (color.isNotEmpty) buffer.write(' ($color)');
+        if (lat.isNotEmpty && lon.isNotEmpty) {
+          buffer.write(' at $lat,$lon');
+        } else if (geohash.isNotEmpty) {
+          buffer.write(' near geohash $geohash');
+        }
+        buffer.write(' at $timestamp');
+
+        final sentence = buffer.toString();
+
+        // create and add alert so it appears in the active alerts list
+        try {
+          final newAlert = svc.createAlert(title: sentence, subtitle: '', type: sub.isNotEmpty ? sub : (category.isNotEmpty ? category : 'relay'), distance: '');
+          svc.addAlert(newAlert);
+          _addRelayLog('Converted relay JSON into active alert');
+        } catch (e) {
+          print('[RELAY] Failed to create/add alert: $e');
+        }
+      }
+    } catch (e) {
+      // not JSON or failed to parse — ignore
+    }
+
+    // show a short, nicely formatted popup to the user
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Event: ${_shortPreview(m)}'), duration: const Duration(seconds: 4)));
+      final preview = _shortPreview(m);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(preview),
+          duration: const Duration(seconds: 4),
+        ),
+      );
     }
 
     setState(() {});
