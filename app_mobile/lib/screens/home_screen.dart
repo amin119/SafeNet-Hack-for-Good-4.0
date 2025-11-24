@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
@@ -13,6 +14,18 @@ import '../services/notification_service.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/wave_ripple.dart';
 // Navigation uses named routes from main.dart; keep imports minimal
+
+// Haversine formula to compute distance (in meters) between two lat/lon points.
+double _haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+  const R = 6371000.0; // Earth's radius in meters
+  final dLat = (lat2 - lat1) * (3.141592653589793 / 180.0);
+  final dLon = (lon2 - lon1) * (3.141592653589793 / 180.0);
+  final rLat1 = lat1 * (3.141592653589793 / 180.0);
+  final rLat2 = lat2 * (3.141592653589793 / 180.0);
+  final a = (sin(dLat / 2) * sin(dLat / 2)) + (cos(rLat1) * cos(rLat2) * sin(dLon / 2) * sin(dLon / 2));
+  final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+  return R * c;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -435,8 +448,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         final category = parsed['category']?.toString() ?? '';
         final sub = parsed['sub_category']?.toString() ?? parsed['subCategory']?.toString() ?? '';
         final device = parsed['device_id']?.toString() ?? '';
-        final lat = parsed['latitude']?.toString() ?? '';
-        final lon = parsed['longitude']?.toString() ?? '';
+  final lat = parsed['latitude']?.toString() ?? '';
+  final lon = parsed['longitude']?.toString() ?? '';
+  final driverLatRaw = parsed['driver_latitude'] ?? parsed['driverLatitude'] ?? parsed['driver_lat'] ?? null;
+  final driverLonRaw = parsed['driver_longitude'] ?? parsed['driverLongitude'] ?? parsed['driver_lon'] ?? null;
+  final distanceMetersRaw = parsed['distance_meters'] ?? parsed['distanceMeters'] ?? null;
         final geohash = parsed['geohash']?.toString() ?? '';
         final timestamp = parsed['timestamp']?.toString() ?? ts;
         final make = parsed['car_make']?.toString() ?? '';
@@ -470,7 +486,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
         // create and add alert so it appears in the active alerts list
         try {
-          final newAlert = svc.createAlert(title: sentence, subtitle: '', type: sub.isNotEmpty ? sub : (category.isNotEmpty ? category : 'relay'), distance: '');
+          // Determine a human-friendly distance string. Prefer server-provided distance_meters; otherwise compute from driver/event coords.
+          String distanceStr = '';
+          double? meters;
+          if (distanceMetersRaw != null) {
+            try {
+              meters = (distanceMetersRaw is num) ? distanceMetersRaw.toDouble() : double.tryParse(distanceMetersRaw.toString());
+            } catch (_) {
+              meters = null;
+            }
+          }
+          if (meters == null && driverLatRaw != null && driverLonRaw != null && lat.isNotEmpty && lon.isNotEmpty) {
+            // compute Haversine distance between driver coords and event coords (more accurate than plain Euclidean on lat/lon)
+            double? dLat = double.tryParse(lat.toString());
+            double? dLon = double.tryParse(lon.toString());
+            double? drvLat = double.tryParse(driverLatRaw.toString());
+            double? drvLon = double.tryParse(driverLonRaw.toString());
+            if (dLat != null && dLon != null && drvLat != null && drvLon != null) {
+              meters = _haversineMeters(dLat, dLon, drvLat, drvLon);
+            }
+          }
+          if (meters != null) {
+              // Use integer meters for consistency with notification parsing
+              distanceStr = '${meters.toInt()}m';
+          }
+
+          final newAlert = svc.createAlert(title: sentence, subtitle: '', type: sub.isNotEmpty ? sub : (category.isNotEmpty ? category : 'relay'), distance: distanceStr);
           svc.addAlert(newAlert);
           _addRelayLog('Converted relay JSON into active alert');
         } catch (e) {

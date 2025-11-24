@@ -69,26 +69,91 @@ def get_me(current_user: User = Depends(auth.get_current_user)):
         "id": current_user.id,
         "email": current_user.email,
         "full_name": current_user.full_name,
-        "car_mark": current_user.car_mark,
-        "car_model": current_user.car_model,
-        "license_plate": current_user.license_plate,
+        "car_make": getattr(current_user, 'car_make', None),
+        "car_model": getattr(current_user, 'car_model', None),
+        "car_year": getattr(current_user, 'car_year', None),
+        "car_color": getattr(current_user, 'car_color', None),
+        "license_plate": getattr(current_user, 'license_plate', None),
+        "emergency_contact_name": getattr(current_user, 'emergency_contact_name', None),
+        "emergency_number": getattr(current_user, 'emergency_number', None),
+        "birth_date": (current_user.birth_date.isoformat() if getattr(current_user, 'birth_date', None) is not None else None),
+        "medical_diabetes": bool(getattr(current_user, 'medical_diabetes', False)),
+        "medical_severe_allergies": bool(getattr(current_user, 'medical_severe_allergies', False)),
+        "medical_epilepsy": bool(getattr(current_user, 'medical_epilepsy', False)),
+        "medical_other": getattr(current_user, 'medical_other', None),
+        "avatar_path": getattr(current_user, 'avatar_path', None),
         "is_admin": current_user.is_admin,
     }
 
 
 @router.put("/api/v1/users/me/profile")
 def update_profile(payload: dict, session=Depends(get_session), current_user: User = Depends(auth.get_current_user)):
-    allowed = ["first_name", "last_name", "age_range", "driving_experience"]
+    # Allow updating common profile fields including car and medical info
+    allowed = [
+        "full_name",
+        "car_make",
+        "car_model",
+        "car_year",
+        "car_color",
+        "license_plate",
+        "emergency_contact_name",
+        "emergency_number",
+        "birth_date",
+        "medical_diabetes",
+        "medical_severe_allergies",
+        "medical_epilepsy",
+        "medical_other",
+        "avatar_path",
+    ]
     changed = False
     for k in allowed:
         if k in payload:
-            setattr(current_user, k, payload[k])
+            val = payload[k]
+            # special handling for booleans and birth_date
+            if k in ["medical_diabetes", "medical_severe_allergies", "medical_epilepsy"]:
+                try:
+                    setattr(current_user, k, bool(val))
+                except Exception:
+                    setattr(current_user, k, False)
+            elif k == "birth_date":
+                # accept ISO date string (with or without Z)
+                try:
+                    if val is None or val == "":
+                        setattr(current_user, 'birth_date', None)
+                    else:
+                        bd = val
+                        if isinstance(bd, str):
+                            bd = bd.replace('Z', '+00:00')
+                            from datetime import datetime as _dt
+                            setattr(current_user, 'birth_date', _dt.fromisoformat(bd))
+                        else:
+                            setattr(current_user, 'birth_date', bd)
+                except Exception:
+                    # store raw value as string fallback
+                    setattr(current_user, 'birth_date', str(val))
+            else:
+                setattr(current_user, k, val)
             changed = True
     if changed:
         session.add(current_user)
         session.commit()
         session.refresh(current_user)
-    return {"status": "ok", "user": {"email": current_user.email, "full_name": current_user.full_name}}
+    return {"status": "ok", "user": {
+        "email": current_user.email,
+        "full_name": current_user.full_name,
+        "car_make": getattr(current_user, 'car_make', None),
+        "car_model": getattr(current_user, 'car_model', None),
+        "car_color": getattr(current_user, 'car_color', None),
+        "license_plate": getattr(current_user, 'license_plate', None),
+        "emergency_contact_name": getattr(current_user, 'emergency_contact_name', None),
+        "emergency_number": getattr(current_user, 'emergency_number', None),
+        "birth_date": (current_user.birth_date.isoformat() if getattr(current_user, 'birth_date', None) is not None else None),
+        "medical_diabetes": bool(getattr(current_user, 'medical_diabetes', False)),
+        "medical_severe_allergies": bool(getattr(current_user, 'medical_severe_allergies', False)),
+        "medical_epilepsy": bool(getattr(current_user, 'medical_epilepsy', False)),
+        "medical_other": getattr(current_user, 'medical_other', None),
+        "avatar_path": getattr(current_user, 'avatar_path', None),
+    }}
 
 
 @router.get("/api/v1/users/me/privacy_settings")

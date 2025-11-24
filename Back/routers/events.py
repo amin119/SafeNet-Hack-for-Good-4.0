@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 import json
 import time
+import math
 from sqlmodel import Session, select
 from db import engine, get_session
 from models import Event, Incident, Device, User
@@ -13,6 +14,23 @@ router = APIRouter()
 
 # Will be set by main.py
 mqtt_client = None
+
+# Hardcoded driver fallback position (used when device/user location isn't available)
+# Named clearly for downstream consumers
+DRIVER_FALLBACK_LATITUDE = 40.712776   # New York City (example)
+DRIVER_FALLBACK_LONGITUDE = -74.005974
+
+
+def haversine_distance_meters(lat1, lon1, lat2, lon2):
+    """Calculate distance between two points in meters using the Haversine formula."""
+    # convert decimal degrees to radians
+    rlat1, rlon1, rlat2, rlon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    dlat = rlat2 - rlat1
+    dlon = rlon2 - rlon1
+    a = math.sin(dlat/2)**2 + math.cos(rlat1) * math.cos(rlat2) * math.sin(dlon/2)**2
+    c = 2 * math.asin(math.sqrt(a))
+    R = 6371000  # Radius of earth in meters
+    return R * c
 
 
 @router.post("/api/v1/snapshots")
@@ -26,7 +44,7 @@ async def upload_snapshot(device_id: str = Form(...), timestamp: str = Form(...)
 @router.post("/api/v1/events")
 async def post_event(background_tasks: BackgroundTasks, event: dict):
     """Post a driving event with geohash calculation and car info enrichment.
-    
+    0
     Input format:
     {
         "category": "driver" or "environment",
@@ -78,9 +96,9 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     
     ts_raw = event.get("timestamp")
     try:
-        ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")) if ts_raw else datetime.utcnow()
+        ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")) if ts_raw else datetime.now(timezone.utc)
     except Exception:
-        ts = datetime.utcnow()
+        ts = datetime.now(timezone.utc)
     
     # Calculate geohash
     gh = geohash(latitude, longitude, precision=6)
@@ -90,6 +108,14 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     car_model = None
     car_color = None
     driver_id = device_id  # Default to device_id
+    # Medical / profile fields (defaults will be used if not present on user)
+    medical_diabetes = False
+    medical_severe_allergies = False
+    medical_epilepsy = False
+    medical_other = None
+    emergency_contact_name = None
+    emergency_number = None
+    birth_date = None
     
     with Session(engine) as session:
         # Get device
@@ -106,8 +132,40 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
                 car_model = user.car_model
                 car_color = user.car_color
                 driver_id = f"{device.user_id}"  # Use user_id as driver_id
+                # Try to read medical/profile fields if present on the User model
+                medical_diabetes = bool(getattr(user, 'medical_diabetes', False))
+                medical_severe_allergies = bool(getattr(user, 'medical_severe_allergies', False))
+                medical_epilepsy = bool(getattr(user, 'medical_epilepsy', False))
+                medical_other = getattr(user, 'medical_other', None)
+                emergency_contact_name = getattr(user, 'emergency_contact_name', None)
+                emergency_number = getattr(user, 'emergency_number', None)
+                # birth_date may be stored as a date string or datetime; normalize to ISO string when possible
+                bd = getattr(user, 'birth_date', None)
+                try:
+                    birth_date = bd.isoformat() if hasattr(bd, 'isoformat') else (str(bd) if bd is not None else None)
+                except Exception:
+                    birth_date = str(bd) if bd is not None else None
         
         # Store event
+        # Determine driver position (try device/user fields if present, otherwise fallback)
+        driver_latitude = None
+        driver_longitude = None
+        try:
+            driver_latitude = getattr(device, 'last_latitude', None) or getattr(user, 'last_latitude', None)
+            driver_longitude = getattr(device, 'last_longitude', None) or getattr(user, 'last_longitude', None)
+        except Exception:
+            driver_latitude = None
+            driver_longitude = None
+        if driver_latitude is None or driver_longitude is None:
+            driver_latitude = DRIVER_FALLBACK_LATITUDE
+            driver_longitude = DRIVER_FALLBACK_LONGITUDE
+
+        # compute distance (meters) between the event location and the driver's position
+        try:
+            distance_meters = haversine_distance_meters(latitude, longitude, float(driver_latitude), float(driver_longitude))
+        except Exception:
+            distance_meters = None
+
         to_send={
             "category": category,
             "sub_category": sub_category,
@@ -118,7 +176,18 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             "timestamp": ts.isoformat(),
             "car_make": car_make,
             "car_model": car_model,
-            "car_color": car_color
+            "car_color": car_color,
+            # Profile & medical fields
+            "medical_diabetes": medical_diabetes,
+            "medical_severe_allergies": medical_severe_allergies,
+            "medical_epilepsy": medical_epilepsy,
+            "medical_other": medical_other,
+            "birth_date": birth_date
+            ,
+            # Driver position and computed distance
+            "driver_latitude": driver_latitude,
+            "driver_longitude": driver_longitude,
+            "distance_meters": distance_meters,
 
         }
         
@@ -134,21 +203,39 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             timestamp=ts,
             payload=json.dumps(event)
         )
-        
+        # Persist last-known device location so future events use real driver positions
+        if device:
+            try:
+                device.last_latitude = float(latitude)
+                device.last_longitude = float(longitude)
+                device.last_seen_at = ts
+                session.add(device)
+            except Exception:
+                # ignore persistence errors for device updates so event saving isn't blocked
+                pass
+
         session.add(ev)
         session.commit()
         session.refresh(ev)
     
     # Publish to MQTT if client is connected
-    if mqtt_client:
+    # Publish to MQTT if client is connected
+    try:
+        client_connected = mqtt_client and getattr(mqtt_client, "is_connected", lambda: False)()
+    except Exception:
+        client_connected = False
+
+    if client_connected:
         target_topic = f"/events/{gh}"
         payload_str = json.dumps(to_send, indent=2)
-        
         try:
             result = mqtt_client.publish(target_topic, payload_str, qos=1)
-            print(f"[MQTT] Published to {target_topic}: {result.rc}")
+            rc = getattr(result, "rc", None)
+            print(f"[MQTT] Published to {target_topic}: rc={rc}")
         except Exception as e:
             print(f"[MQTT ERROR] Failed to publish: {e}")
+    else:
+        print(f"[MQTT] Client not connected; skipping publish for geohash {gh}")
     
     # Return event data with car details (for publishing to broker)
     return {
@@ -164,7 +251,18 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             "longitude": longitude,
             "car_make": car_make,
             "car_model": car_model,
-            "car_color": car_color
+            "car_color": car_color,
+            "medical_diabetes": medical_diabetes,
+            "medical_severe_allergies": medical_severe_allergies,
+            "medical_epilepsy": medical_epilepsy,
+            "medical_other": medical_other,
+            "emergency_contact_name": emergency_contact_name,
+            "emergency_number": emergency_number,
+            "birth_date": birth_date
+            ,
+            "driver_latitude": driver_latitude,
+            "driver_longitude": driver_longitude,
+            "distance_meters": distance_meters
         },
         # Data saved to database
         "saved_data": {

@@ -81,31 +81,83 @@ async def lifespan(app: FastAPI):
                             print(f"[MIGRATE] Added column user.{col}")
                         except Exception as _e:
                             print(f"[MIGRATE] Failed to add column {col}: {_e}")
+                # Also ensure device table has last location columns
+                res_dev = conn.execute(text("PRAGMA table_info('device')")).all()
+                existing_dev_cols = {r[1] for r in res_dev}
+                device_needed = {
+                    'last_latitude': 'REAL',
+                    'last_longitude': 'REAL',
+                    'last_seen_at': 'TEXT'
+                }
+                for col, coltype in device_needed.items():
+                    if col not in existing_dev_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE device ADD COLUMN {col} {coltype}"))
+                            print(f"[MIGRATE] Added column device.{col}")
+                        except Exception as _e:
+                            print(f"[MIGRATE] Failed to add column device.{col}: {_e}")
     except Exception as _e:
         print(f"[MIGRATE] Migration check skipped: {_e}")
     
     # 2. MQTT STARTUP
-    print("[STARTUP] Connecting to MQTT Broker...")
-    mqtt_client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
-    mqtt_client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS)
-    
-    try:
-        mqtt_client.connect(BROKER_HOST, BROKER_PORT, 60)
-        mqtt_client.loop_start() 
-        print("[MQTT] Connected successfully.")
-    except Exception as e:
-        print(f"[MQTT] Connection Failed: {e}")
+    print("[STARTUP] Configuring MQTT Broker connection...")
+    # Use a local variable 'client' so we can set to None if connect fails or is skipped
+    client = mqtt_client
+    if not BROKER_HOST:
+        print("[MQTT] BROKER_HOST not set; skipping MQTT connect and publish will be disabled.")
+        client = None
+    else:
+        try:
+            client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+        except Exception as e:
+            print(f"[MQTT] username_pw_set warning: {e}")
 
-    # 3. INJECT mqtt_client into events router
+        # If running on standard unencrypted MQTT port (1883), avoid TLS to increase compatibility
+        try:
+            if BROKER_PORT == 1883:
+                try:
+                    client.connect(BROKER_HOST, BROKER_PORT, 60)
+                    client.loop_start()
+                    print(f"[MQTT] Connected (plain) to {BROKER_HOST}:{BROKER_PORT}")
+                except Exception as e:
+                    print(f"[MQTT] Plain connect failed: {e}")
+                    client = None
+            else:
+                # Attempt TLS connect, but be tolerant if tls_set fails (dev setups may not supply certs)
+                try:
+                    client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS)
+                except Exception as e:
+                    print(f"[MQTT] tls_set warning: {e} (will still attempt connect)")
+                try:
+                    client.connect(BROKER_HOST, BROKER_PORT, 60)
+                    client.loop_start()
+                    print(f"[MQTT] Connected (TLS) to {BROKER_HOST}:{BROKER_PORT}")
+                except Exception as e:
+                    print(f"[MQTT] TLS connect failed: {e}")
+                    client = None
+        except Exception as e:
+            print(f"[MQTT] Unexpected error during MQTT setup: {e}")
+
+    # 3. INJECT mqtt_client into events router (None if not connected/skipped)
     from routers import events as events_module
-    events_module.mqtt_client = mqtt_client
+    events_module.mqtt_client = client
 
     yield 
 
-    # MQTT SHUTDOWN
-    print("🛑 [SHUTDOWN] Disconnecting MQTT...")
-    mqtt_client.loop_stop()
-    mqtt_client.disconnect()
+    # MQTT SHUTDOWN (only if a client was connected)
+    try:
+        if client:
+            print("🛑 [SHUTDOWN] Disconnecting MQTT...")
+            try:
+                client.loop_stop()
+            except Exception:
+                pass
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 # APP
 app = FastAPI(title="Driving Risk Prototype API", lifespan=lifespan)
