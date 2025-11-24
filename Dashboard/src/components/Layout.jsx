@@ -25,6 +25,10 @@ export default function Layout({ children }) {
               <span className="material-symbols-outlined">group</span>
               <p className="text-sm font-medium leading-normal">Drivers</p>
             </NavLink>
+            <NavLink to="/events" className={({ isActive }) => `text-left w-full flex items-center gap-3 rounded-lg px-3 py-2 ${isActive ? 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-primary/10'}`}>
+              <span className="material-symbols-outlined">event</span>
+              <p className="text-sm font-medium leading-normal">Events</p>
+            </NavLink>
             <NavLink to="/reports" className={({ isActive }) => `text-left w-full flex items-center gap-3 rounded-lg px-3 py-2 ${isActive ? 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-primary/10'}`}>
               <span className="material-symbols-outlined">bar_chart</span>
               <p className="text-sm font-medium leading-normal">Reports</p>
