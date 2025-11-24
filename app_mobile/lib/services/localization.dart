@@ -316,7 +316,9 @@ const Map<String, Map<String, String>> _strings = {
 };
 
 String t(BuildContext context, String key) {
-  final settings = Provider.of<SettingsService>(context, listen: true);
+  // Use listen: false here because callers may invoke `t` from event handlers
+  // or other places where registering a listener with Provider would fail.
+  final settings = Provider.of<SettingsService>(context, listen: false);
   final locale = settings.locale;
   return _strings[locale]?[key] ?? _strings['en']![key] ?? key;
 }

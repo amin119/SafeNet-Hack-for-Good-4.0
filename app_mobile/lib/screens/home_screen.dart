@@ -206,8 +206,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         if (_startAnimating || svc.isDriving) _waves(),
                         GestureDetector(
                           onTap: () async {
+                            print('Starting local wave animation while requesting native OS permissions');
+
                             // start local wave animation while requesting native OS permissions
                             setState(() => _startAnimating = true);
+                
                             final perms = context.read<PermissionsService>();
                             // request native camera & precise location dialogs
                             await perms.requestCamera();
@@ -277,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               Navigator.of(context).pushNamed('/reports_list');
               break;
             case 3:
-              Navigator.of(context).pushNamed('/settings');
+              Navigator.of(context).pushNamed('/emergency');
               break;
             default:
               // Dashboard: stay on this screen

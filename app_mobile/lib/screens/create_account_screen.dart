@@ -69,10 +69,15 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         s.setEmail(email);
         s.setName(email.split('@').first);
       } catch (_) {}
-      Navigator.of(context).pushReplacementNamed('/profile');
+      // Clear any auto-login token so the user must explicitly sign in after completing profile setup
+      try {
+        await auth.signOut();
+      } catch (_) {}
+  Navigator.of(context).pushReplacementNamed('/profile/edit');
     } else {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'registration_failed'))));
+      final err = context.read<AuthService>().lastError;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err == null || err.isEmpty ? t(context, 'registration_failed') : err)));
     }
   }
 
