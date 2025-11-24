@@ -114,29 +114,17 @@ async function predictState(session, tensor) {
     try {
         const feeds = { images: tensor };
         const results = await session.run(feeds);
-        const output = results.output0.data; // Float32Array
-        // Shape: [1, 6, 8400] (Batch, Classes+4, Anchors)
-        // We need to parse this.
-
-        const numClasses = 2; // Open, Closed
+        const output = results.output0.data;
+        const numClasses = 2;
         const numAnchors = 8400;
-        const stride = 4 + numClasses; // 6
+        const stride = 4 + numClasses;
 
         // Find max confidence
         let maxConf = 0;
         let maxClass = -1;
 
         for (let i = 0; i < numAnchors; i++) {
-            // The output is [Batch, Channel, Anchor] -> [1, 6, 8400]
-            // So we access [0, c, i]
-            // But the flat array is usually row-major?
-            // Wait, ONNX Runtime web returns flat array.
-            // If shape is [1, 6, 8400], then stride is 8400? No.
-            // It's usually [Batch, Channel, Anchor] for YOLOv8 export.
-            // So data[c * 8400 + i]
 
-            // Class 0 score: index 4
-            // Class 1 score: index 5
 
             const score0 = output[4 * numAnchors + i];
             const score1 = output[5 * numAnchors + i];
@@ -185,19 +173,15 @@ async function onResults(results) {
         canvasCtx.strokeStyle = '#FF0000';
         canvasCtx.strokeRect(mouthBox.x, mouthBox.y, mouthBox.w, mouthBox.h);
 
-        // 2. Predict
-        // We need to extract the image data from the canvas for each ROI
-        // Note: We can just use the video element or the canvas itself
 
-        // Helper to get ImageData from ROI
         const getRoiData = (box) => {
-            // Create a temp canvas to extract ROI
+            // Create a temp 
             const tCanvas = document.createElement('canvas');
             tCanvas.width = box.w;
             tCanvas.height = box.h;
             const tCtx = tCanvas.getContext('2d');
             tCtx.drawImage(canvasElement, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-            return tCanvas; // Return canvas to be drawn into preprocess
+            return tCanvas;
         };
 
         try {
@@ -210,14 +194,14 @@ async function onResults(results) {
             const mouthTensor = preprocess(mouthCanvas, mouthBox.w, mouthBox.h);
 
             // Run Inference
-            // Class 0: Open, Class 1: Closed (Verify!)
+
             const leftRes = await predictState(eyeModelSession, leftTensor);
             const rightRes = await predictState(eyeModelSession, rightTensor);
 
-            // Yawn: Class 0: Yawn, Class 1: No Yawn (Verify!)
+
             const yawnRes = await predictState(yawnModelSession, mouthTensor);
 
-            // Update State
+
             leftEyeState = leftRes === 1 ? "Closed" : "Open";
             rightEyeState = rightRes === 1 ? "Closed" : "Open";
             yawnState = yawnRes === 0 ? "Yawn" : "No Yawn";
@@ -226,7 +210,6 @@ async function onResults(results) {
             console.error("Prediction error:", e);
         }
 
-        // 3. Update UI
         leftEyeLabel.innerText = leftEyeState;
         rightEyeLabel.innerText = rightEyeState;
         yawnLabel.innerText = yawnState;
@@ -242,7 +225,7 @@ async function onResults(results) {
             safetyStatus.className = "safe";
         }
 
-        // 4. Send Telemetry
+
         sendTelemetry();
     }
 
@@ -252,7 +235,7 @@ async function onResults(results) {
 let lastSent = 0;
 async function sendTelemetry() {
     const now = Date.now();
-    if (now - lastSent < 1000) return; // Send every 1s
+    if (now - lastSent < 1000) return;
     lastSent = now;
 
     const payload = {
