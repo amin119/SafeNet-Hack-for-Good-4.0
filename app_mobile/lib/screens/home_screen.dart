@@ -1,4 +1,6 @@
 import 'dart:ui';
+import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
@@ -22,6 +24,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final svc = AlertService.instance;
   // wave animation moved to reusable WaveRipple widget
   bool _startAnimating = false;
+  WebSocket? _relaySocket;
+  bool _relayConnected = false;
+  final List<String> _relayLogs = [];
+  final List<String> _relayMessages = [];
 
   @override
   void initState() {
@@ -226,6 +232,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
                             // permissions granted — toggle driving state (WaveRipple will continue because svc.isDriving is true)
                             svc.setDriving(!svc.isDriving);
+                            // connect/disconnect to local relay websocket depending on new driving state
+                            try {
+                              if (svc.isDriving) {
+                                await _connectRelaySocket();
+                              } else {
+                                await _disconnectRelaySocket();
+                              }
+                            } catch (e) {
+                              print('[RELAY] Socket lifecycle error: $e');
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Relay socket error: $e')));
+                            }
                             setState(() => _startAnimating = false);
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? t(context, 'monitoring_started') : t(context, 'monitoring_stopped'))));
                           },
@@ -234,11 +251,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             width: 100,
                             height: 100,
                             decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor,
+                              color: _relayConnected ? Colors.green : Theme.of(context).primaryColor,
                               shape: BoxShape.circle,
                               boxShadow: [
-                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(51), blurRadius: 30, offset: const Offset(0, 12)),
-                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(60), blurRadius: svc.isDriving ? 26 : 6, spreadRadius: svc.isDriving ? 2 : 0),
+                                BoxShadow(color: (_relayConnected ? Colors.green : Theme.of(context).primaryColor).withAlpha(51), blurRadius: 30, offset: const Offset(0, 12)),
+                                BoxShadow(color: (_relayConnected ? Colors.green : Theme.of(context).primaryColor).withAlpha(60), blurRadius: svc.isDriving ? 26 : 6, spreadRadius: svc.isDriving ? 2 : 0),
                               ],
                             ),
                             child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
@@ -325,5 +342,97 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   decoration: BoxDecoration(color: color.withAlpha(31), shape: BoxShape.circle),
       child: Icon(icon, color: color),
     );
+  }
+
+  Future<void> _connectRelaySocket() async {
+    if (_relaySocket != null) return;
+    final uri = Uri.parse('ws://localhost:8888/stream');
+    _addRelayLog('Connecting to $uri');
+    try {
+      _relaySocket = await WebSocket.connect(uri.toString());
+      _relayConnected = true;
+      _addRelayLog('Connected to relay');
+      setState(() {});
+
+      // notify user / developer that connection succeeded
+      print('Relay connected to $uri');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Relay connected')));
+
+      _relaySocket!.listen((data) {
+        String msg;
+        if (data is String) {
+          msg = data;
+        } else if (data is List<int>) {
+          msg = utf8.decode(data);
+        } else {
+          msg = data.toString();
+        }
+        _addRelayMessage(msg);
+      }, onDone: () {
+        _addRelayLog('Relay socket closed');
+        _relayConnected = false;
+        _relaySocket = null;
+        setState(() {});
+      }, onError: (e) {
+        _addRelayLog('Relay socket error: $e');
+        _relayConnected = false;
+        _relaySocket = null;
+        setState(() {});
+      });
+    } catch (e) {
+      _addRelayLog('Failed to connect: $e');
+      _relayConnected = false;
+      _relaySocket = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _disconnectRelaySocket() async {
+    if (_relaySocket == null) return;
+    try {
+      _addRelayLog('Disconnecting from relay');
+      await _relaySocket!.close();
+    } catch (e) {
+      _addRelayLog('Error while disconnecting: $e');
+    } finally {
+      _relaySocket = null;
+      _relayConnected = false;
+      setState(() {});
+      // notify user / developer that connection closed
+      print('Relay disconnected');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Relay disconnected')));
+    }
+  }
+
+  void _addRelayLog(String l) {
+    final ts = DateTime.now().toIso8601String();
+    _relayLogs.insert(0, '[$ts] $l');
+    if (_relayLogs.length > 50) _relayLogs.removeRange(50, _relayLogs.length);
+    setState(() {});
+  }
+
+  void _addRelayMessage(String m) {
+    final ts = DateTime.now().toIso8601String();
+    _relayMessages.insert(0, '[$ts] $m');
+    if (_relayMessages.length > 200) _relayMessages.removeRange(200, _relayMessages.length);
+    _addRelayLog('Received message');
+    // add to app history so it appears on the History screen
+    try {
+      svc.addHistoryFromRelay(m);
+    } catch (e) {
+      print('[RELAY] Failed to add to history: $e');
+    }
+
+    // show a short popup to the user
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Event: ${_shortPreview(m)}'), duration: const Duration(seconds: 4)));
+    }
+
+    setState(() {});
+  }
+
+  String _shortPreview(String s, [int max = 80]) {
+    final one = s.replaceAll('\n', ' ').replaceAll('\r', ' ');
+    return (one.length <= max) ? one : '${one.substring(0, max)}...';
   }
 }

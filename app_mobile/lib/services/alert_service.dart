@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/alert_item.dart';
 import 'package:uuid/uuid.dart';
@@ -59,6 +60,36 @@ class AlertService extends ChangeNotifier {
 
   void clearHistory() {
     _history.clear();
+    notifyListeners();
+  }
+
+  /// Add a history entry that originates from the relay websocket.
+  /// The `raw` value may be plain text or a JSON object with fields
+  /// like `title`, `subtitle`, `message`, and `type`.
+  void addHistoryFromRelay(String raw) {
+    String title = 'Relay Event';
+    String subtitle = raw;
+    String type = 'relay';
+    try {
+      final parsed = jsonDecode(raw);
+      if (parsed is Map) {
+        title = parsed['title']?.toString() ?? (parsed['type']?.toString() ?? title);
+        subtitle = parsed['subtitle']?.toString() ?? parsed['message']?.toString() ?? parsed['body']?.toString() ?? subtitle;
+        type = parsed['type']?.toString() ?? type;
+      }
+    } catch (_) {
+      // not JSON, keep raw as subtitle
+    }
+
+    final item = AlertItem(
+      id: Uuid().v4(),
+      title: title,
+      subtitle: subtitle,
+      distance: '',
+      timestamp: DateTime.now(),
+      type: type,
+    );
+    _history.insert(0, item);
     notifyListeners();
   }
 
