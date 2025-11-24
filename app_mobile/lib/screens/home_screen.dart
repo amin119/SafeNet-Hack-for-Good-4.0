@@ -229,19 +229,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             setState(() => _startAnimating = false);
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(svc.isDriving ? t(context, 'monitoring_started') : t(context, 'monitoring_stopped'))));
                           },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 600),
-                            width: 100,
-                            height: 100,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(51), blurRadius: 30, offset: const Offset(0, 12)),
-                                BoxShadow(color: Theme.of(context).primaryColor.withAlpha(60), blurRadius: svc.isDriving ? 26 : 6, spreadRadius: svc.isDriving ? 2 : 0),
-                              ],
+                          child: RepaintBoundary(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 600),
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).primaryColor,
+                                shape: BoxShape.circle,
+                                // reduce blur radii to avoid pixelation and heavy GPU cost on emulators
+                                boxShadow: [
+                                  BoxShadow(color: Theme.of(context).primaryColor.withAlpha(48), blurRadius: 18, offset: const Offset(0, 10)),
+                                  BoxShadow(color: Theme.of(context).primaryColor.withAlpha(56), blurRadius: svc.isDriving ? 20 : 6, spreadRadius: svc.isDriving ? 1 : 0),
+                                ],
+                              ),
+                              child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
                             ),
-                            child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
                           ),
                         ),
                       ],

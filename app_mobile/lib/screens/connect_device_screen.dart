@@ -12,37 +12,41 @@ class ConnectDeviceScreen extends StatelessWidget {
     final selectedType = svc.devices.isNotEmpty ? svc.devices.first.type : null;
     final highlight = (selectedType == type);
 
-    return GestureDetector(
-      onTap: () {
-        // start scan for that type
-        svc.startScan(type: type);
-      },
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: highlight ? Theme.of(context).cardColor.withAlpha(230) : Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          border: highlight ? Border.all(color: Theme.of(context).primaryColor, width: 2) : null,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(77), borderRadius: BorderRadius.circular(10)),
-              child: Center(child: Icon(Icons.videocam, color: Theme.of(context).primaryColor)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text(subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
-              ]),
-            ),
-            Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurface.withAlpha(204)),
-          ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          // start scan for that type
+          svc.startScan(type: type);
+        },
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: highlight ? Theme.of(context).cardColor.withAlpha(230) : Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(12),
+            border: highlight ? Border.all(color: Theme.of(context).primaryColor, width: 2) : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: Theme.of(context).cardColor.withAlpha(77), borderRadius: BorderRadius.circular(10)),
+                child: Center(child: Icon(Icons.videocam, color: Theme.of(context).primaryColor)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Text(subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurface.withAlpha(204)),
+            ],
+          ),
         ),
       ),
     );
