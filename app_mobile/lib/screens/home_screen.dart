@@ -258,7 +258,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 BoxShadow(color: (_relayConnected ? Colors.green : Theme.of(context).primaryColor).withAlpha(60), blurRadius: svc.isDriving ? 26 : 6, spreadRadius: svc.isDriving ? 2 : 0),
                               ],
                             ),
-                            child: Center(child: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.onPrimary, size: 44)),
                           ),
                         ),
                       ],
