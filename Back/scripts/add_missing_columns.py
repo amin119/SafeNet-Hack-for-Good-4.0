@@ -29,13 +29,22 @@ targets = {
     'notificationlog': {'user_id': 'INT NULL'},
     'passwordresettoken': {'user_id': 'INT NULL'},
     'user': {
+        'emergency_contact': 'TEXT NULL',
         'emergency_contact_name': 'VARCHAR(255) NULL',
         'emergency_number': 'VARCHAR(255) NULL',
         'birth_date': 'DATETIME NULL',
         'medical_diabetes': 'BOOLEAN NOT NULL DEFAULT 0',
         'medical_severe_allergies': 'BOOLEAN NOT NULL DEFAULT 0',
         'medical_epilepsy': 'BOOLEAN NOT NULL DEFAULT 0',
-        'medical_other': 'TEXT NULL'
+        'medical_other': 'TEXT NULL',
+        'medical_status': 'TEXT NULL',
+        'share_anonymous_location': 'BOOLEAN NOT NULL DEFAULT 0',
+        'share_anonymous_crash': 'BOOLEAN NOT NULL DEFAULT 0',
+        'car_make': 'VARCHAR(255) NULL',
+        'car_model': 'VARCHAR(255) NULL',
+        'car_year': 'INT NULL',
+        'license_plate': 'VARCHAR(255) NULL',
+        'car_color': 'VARCHAR(255) NULL'
     }
 }
 
