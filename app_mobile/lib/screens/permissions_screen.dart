@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/permissions_service.dart';
+import '../services/settings_service.dart';
 import '../services/localization.dart';
 
 class PermissionsScreen extends StatelessWidget {
@@ -87,8 +88,21 @@ class PermissionsScreen extends StatelessWidget {
                     // Request the native notifications permission directly so the OS popup appears
                     await perms.requestNotifications();
                     if (!context.mounted) return;
-                    // proceed to profile setup (we persist the user's choice inside PermissionsService)
-                    Navigator.of(context).pushReplacementNamed('/profile');
+                    // prefill default profile data (all fields except email/name) so user sees them in Profile Setup
+                    try {
+                      final s = context.read<SettingsService>();
+                      // sensible defaults; user can edit these in Profile Setup
+                      s.setCarColor('silver');
+                      s.setCarMake('Toyota');
+                      s.setCarModel('Corolla');
+                      s.setLicensePlate('');
+                      s.setEmergencyContactName('Jane Doe');
+                      s.setEmergencyNumber('1-800-555-0199');
+                      s.setMedicalConditions(diabetes: false, severeAllergies: false, epilepsy: false, other: 'None');
+                      await s.setBirthDate(DateTime.now().subtract(const Duration(days: 365 * 25)));
+                    } catch (_) {}
+                    // proceed to Create Account so user registers then completes Profile Setup
+                    Navigator.of(context).pushReplacementNamed('/create');
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).primaryColor,
@@ -101,7 +115,21 @@ class PermissionsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () {
+                  // If the user chooses to skip permissions for now, still prefill defaults and go to Create Account
+                  try {
+                    final s = context.read<SettingsService>();
+                    s.setCarColor('silver');
+                    s.setCarMake('Toyota');
+                    s.setCarModel('Corolla');
+                    s.setLicensePlate('');
+                    s.setEmergencyContactName('Jane Doe');
+                    s.setEmergencyNumber('1-800-555-0199');
+                    s.setMedicalConditions(diabetes: false, severeAllergies: false, epilepsy: false, other: 'None');
+                    s.setBirthDate(DateTime.now().subtract(const Duration(days: 365 * 25)));
+                  } catch (_) {}
+                  Navigator.of(context).pushReplacementNamed('/create');
+                },
                 child: Text(t(context, 'do_it_later'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(204))),
               ),
             ],

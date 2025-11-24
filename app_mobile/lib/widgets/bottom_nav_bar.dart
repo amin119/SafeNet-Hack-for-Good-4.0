@@ -33,7 +33,14 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: active ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withAlpha(153)),
+                // ensure icon has a minimum tappable area (48x48 logical px)
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: Icon(icon, color: active ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withAlpha(153)),
+                  ),
+                ),
                 if (labels) const SizedBox(height: 6),
                 if (labels)
                   Text(label,
@@ -63,8 +70,8 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
             children: [
               item(Icons.grid_view, t(context, 'dashboard'), 0),
               item(Icons.history, t(context, 'history'), 1),
-              // spacer for FAB center
-              SizedBox(width: 56),
+              // spacer for FAB center - use proportional spacing so the layout looks correct on high-DPI emulators
+              SizedBox(width: (availableWidth * 0.14).clamp(48.0, 84.0)),
               item(Icons.explore, t(context, 'explore'), 2),
               item(Icons.contact_phone, t(context, 'emergency_contacts'), 3),
             ],
