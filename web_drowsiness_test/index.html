@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drowsiness Detection Web Test</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f0f0f0;
+        }
+
+        #container {
+            position: relative;
+            margin-top: 20px;
+        }
+
+        video {
+            border: 2px solid #333;
+            border-radius: 8px;
+            transform: scaleX(-1);
+        }
+
+        /* Mirror video */
+        canvas {
+            position: absolute;
+            left: 0;
+            top: 0;
+            transform: scaleX(-1);
+        }
+
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            width: 640px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .alert {
+            color: red;
+            font-weight: bold;
+        }
+
+        .safe {
+            color: green;
+            font-weight: bold;
+        }
+    </style>
+    <!-- ONNX Runtime Web -->
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+    <!-- MediaPipe Face Mesh -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+</head>
+
+<body>
+
+    <h1>Drowsiness Detection Web Test</h1>
+
+    <div id="container">
+        <video id="video" width="640" height="480" autoplay playsinline></video>
+        <canvas id="output_canvas" width="640" height="480"></canvas>
+    </div>
+
+    <div id="status">
+        <div class="stat-row">
+            <span>Status:</span>
+            <span id="safety-status" class="safe">Initializing...</span>
+        </div>
+        <div class="stat-row">
+            <span>Left Eye:</span>
+            <span id="left-eye">Unknown</span>
+        </div>
+        <div class="stat-row">
+            <span>Right Eye:</span>
+            <span id="right-eye">Unknown</span>
+        </div>
+        <div class="stat-row">
+            <span>Yawn:</span>
+            <span id="yawn-state">Unknown</span>
+        </div>
+        <div class="stat-row">
+            <span>Backend API:</span>
+            <span id="api-status">Not Connected</span>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
