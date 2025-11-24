@@ -9,6 +9,8 @@ class User(SQLModel, table=True):
     - password is stored hashed in `hashed_password`
     - first created user will be granted `is_admin=True` by signup logic
     - car information is stored directly on the user
+    - medical_status stores health conditions as comma-separated string
+    - emergency_contact stores contact info as JSON
     """
     id: Optional[int] = Field(default=None, primary_key=True)
     email: str
@@ -23,6 +25,12 @@ class User(SQLModel, table=True):
     car_year: Optional[int] = None
     license_plate: Optional[str] = None
     car_color: Optional[str] = None
+    
+    # Medical information
+    medical_status: Optional[str] = None  # CSV format: "diabetes,high tension,asthma"
+    
+    # Emergency contact (JSON format)
+    emergency_contact: Optional[str] = None  # JSON: {"name": "John", "phone": "123-456-7890", "relation": "spouse"}
     
     # Privacy & sharing settings
     share_anonymous_location: bool = False
