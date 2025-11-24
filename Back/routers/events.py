@@ -89,6 +89,7 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     car_make = None
     car_model = None
     car_color = None
+    user = None
     driver_id = device_id  # Default to device_id
     
     with Session(engine) as session:
@@ -118,8 +119,15 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             "timestamp": ts.isoformat(),
             "car_make": car_make,
             "car_model": car_model,
-            "car_color": car_color
-
+            "car_color": car_color,
+            # Medical info
+            "emergency_contact_name": user.emergency_contact_name if user else None,
+            "emergency_number": user.emergency_number if user else None,
+            "medical_diabetes": user.medical_diabetes if user else False,
+            "medical_severe_allergies": user.medical_severe_allergies if user else False,
+            "medical_epilepsy": user.medical_epilepsy if user else False,
+            "medical_other": user.medical_other if user else None,
+            "birth_date": user.birth_date.isoformat() if user and user.birth_date else None
         }
         
         ev = Event(
@@ -162,9 +170,16 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             "sub_category": sub_category,
             "latitude": latitude,
             "longitude": longitude,
-            "car_make": car_make,
-            "car_model": car_model,
-            "car_color": car_color
+            "car_make": to_send["car_make"],
+            "car_model": to_send["car_model"],
+            "car_color": to_send["car_color"],
+            "emergency_contact_name": to_send["emergency_contact_name"],
+            "emergency_number": to_send["emergency_number"],
+            "medical_diabetes": to_send["medical_diabetes"],
+            "medical_severe_allergies": to_send["medical_severe_allergies"],
+            "medical_epilepsy": to_send["medical_epilepsy"],
+            "medical_other": to_send["medical_other"],
+            "birth_date": to_send["birth_date"]
         },
         # Data saved to database
         "saved_data": {

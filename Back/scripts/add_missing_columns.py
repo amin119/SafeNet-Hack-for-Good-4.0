@@ -28,6 +28,15 @@ targets = {
     'drivingsession': {'user_id': 'INT NULL'},
     'notificationlog': {'user_id': 'INT NULL'},
     'passwordresettoken': {'user_id': 'INT NULL'},
+    'user': {
+        'emergency_contact_name': 'VARCHAR(255) NULL',
+        'emergency_number': 'VARCHAR(255) NULL',
+        'birth_date': 'DATETIME NULL',
+        'medical_diabetes': 'BOOLEAN NOT NULL DEFAULT 0',
+        'medical_severe_allergies': 'BOOLEAN NOT NULL DEFAULT 0',
+        'medical_epilepsy': 'BOOLEAN NOT NULL DEFAULT 0',
+        'medical_other': 'TEXT NULL'
+    }
 }
 
 with conn.cursor() as cur:

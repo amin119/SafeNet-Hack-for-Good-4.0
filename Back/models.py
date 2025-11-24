@@ -28,6 +28,15 @@ class User(SQLModel, table=True):
     share_anonymous_location: bool = False
     share_anonymous_crash: bool = False
 
+    # Emergency contact and medical profile fields
+    emergency_contact_name: Optional[str] = None
+    emergency_number: Optional[str] = None
+    birth_date: Optional[datetime] = None
+    medical_diabetes: bool = False
+    medical_severe_allergies: bool = False
+    medical_epilepsy: bool = False
+    medical_other: Optional[str] = None
+
 
 class Device(SQLModel, table=True):
     """Represents a connected device (phone, OBD, camera, etc.).
