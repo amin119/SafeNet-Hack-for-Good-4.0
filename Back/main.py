@@ -49,6 +49,40 @@ mqtt_client = mqtt.Client(client_id=f"FastAPI_Server_{uuid.uuid4().hex[:8]}")
 async def lifespan(app: FastAPI):
     # 1. DATABASE STARTUP
     SQLModel.metadata.create_all(engine)
+    # Lightweight sqlite migration: add missing user/profile columns if absent
+    try:
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            if engine.dialect.name == 'sqlite':
+                res = conn.execute(text("PRAGMA table_info('user')")).all()
+                existing_cols = {r[1] for r in res}
+                needed = {
+                    'car_make': "TEXT",
+                    'car_model': "TEXT",
+                    'car_year': "INTEGER",
+                    'license_plate': "TEXT",
+                    'car_color': "TEXT",
+                    'share_anonymous_location': "BOOLEAN",
+                    'share_anonymous_crash': "BOOLEAN",
+                    'full_name': "TEXT",
+                    'birth_date': "TEXT",
+                    'emergency_contact_name': "TEXT",
+                    'emergency_number': "TEXT",
+                    'medical_diabetes': "BOOLEAN",
+                    'medical_severe_allergies': "BOOLEAN",
+                    'medical_epilepsy': "BOOLEAN",
+                    'medical_other': "TEXT",
+                    'avatar_path': "TEXT",
+                }
+                for col, coltype in needed.items():
+                    if col not in existing_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE user ADD COLUMN {col} {coltype}"))
+                            print(f"[MIGRATE] Added column user.{col}")
+                        except Exception as _e:
+                            print(f"[MIGRATE] Failed to add column {col}: {_e}")
+    except Exception as _e:
+        print(f"[MIGRATE] Migration check skipped: {_e}")
     
     # 2. MQTT STARTUP
     print("[STARTUP] Connecting to MQTT Broker...")
