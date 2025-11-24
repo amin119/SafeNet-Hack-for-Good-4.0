@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MQTT Geohash Notifications</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #logs, #messages { max-width: 600px; margin-top: 20px; }
+        .log { background: #e7f3fe; padding: 8px; margin-bottom: 5px; border-left: 4px solid #2196F3; border-radius: 3px; }
+        .msg-card { background: #f2f2f2; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        .msg-card strong { color: #d9534f; }
+    </style>
+</head>
+<body>
+    <h2>MQTT Geohash Notifications</h2>
+    
+    <h3>Connection Logs</h3>
+    <div id="logs"></div>
+    
+    <h3>Messages</h3>
+    <div id="messages"></div>
+
+    <!-- MQTT.js via CDN -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script>
+        const BROKER_URL = "wss://e397e60bce8f4bea88570d6e596d34d1.s1.eu.hivemq.cloud:8884/mqtt";
+        const MQTT_USERNAME = "hivemq.webclient.1763722536978";
+        const MQTT_PASSWORD = "u7T9&%so0iD2*UgIAS<y";
+
+        const LAT = 36.829333;
+        const LON = 10.196726;
+        const GEOHASH_PRECISION = 6;
+
+        function encodeGeohash(lat, lon, precision=6) {
+            const BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
+            let idx = 0, bit = 0, even = true;
+            let geohash = '';
+            let latRange = [-90, 90], lonRange = [-180, 180];
+            while (geohash.length < precision) {
+                let mid;
+                if (even) {
+                    mid = (lonRange[0] + lonRange[1]) / 2;
+                    if (lon > mid) { idx = idx*2 +1; lonRange[0] = mid; } 
+                    else { idx = idx*2; lonRange[1] = mid; }
+                } else {
+                    mid = (latRange[0] + latRange[1]) /2;
+                    if (lat > mid) { idx = idx*2 +1; latRange[0] = mid; } 
+                    else { idx = idx*2; latRange[1] = mid; }
+                }
+                even = !even;
+                bit++;
+                if (bit == 5) {
+                    geohash += BASE32[idx];
+                    bit = 0;
+                    idx = 0;
+                }
+            }
+            return geohash;
+        }
+
+        const geohash = encodeGeohash(LAT, LON, GEOHASH_PRECISION);
+        const TOPIC = `/events/test`;
+
+        const logsDiv = document.getElementById("logs");
+        const messagesDiv = document.getElementById("messages");
+
+        function log(message) {
+            const logEntry = document.createElement("div");
+            logEntry.className = "log";
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logsDiv.prepend(logEntry);
+        }
+
+        // --- MQTT Client ---
+        const client = mqtt.connect(BROKER_URL, {
+            username: MQTT_USERNAME,
+            password: MQTT_PASSWORD,
+            connectTimeout: 4000
+        });
+
+        client.on('connect', () => {
+            log("Connected to HiveMQ Cloud");
+            client.subscribe(TOPIC, { qos: 1 }, (err) => {
+                if(err) log("Subscription error: " + err);
+                else log(`Subscribed to topic: ${TOPIC}`);
+            });
+        });
+
+        client.on('reconnect', () => log("Reconnecting..."));
+        client.on('close', () => log("Connection closed"));
+        client.on('offline', () => log("Client offline"));
+        client.on('error', (err) => log("Connection error: " + err));
+
+        client.on('message', (topic, message) => {
+            const msgObj = JSON.parse(message.toString());
+            const card = document.createElement("div");
+            card.className = "msg-card";
+            card.innerHTML = `
+                <strong>${msgObj.type}</strong> - ${msgObj.timestamp} <br>
+                ${msgObj.message} <br>
+                <em>Geohash: ${msgObj.geohash}</em>
+            `;
+            messagesDiv.prepend(card);
+        });
+    </script>
+</body>
+</html>
