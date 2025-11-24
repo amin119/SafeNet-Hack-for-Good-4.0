@@ -1,0 +1,2 @@
+Error exporting D:\React Projects\SafeNet\Prompted\eye.pt: No module named 'ai_edge_litert'
+Error exporting D:\React Projects\SafeNet\Prompted\yawn.pt: No module named 'ai_edge_litert'
