@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MQTT Relay Web Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            padding: 20px;
+        }
+        #status {
+            padding: 10px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            border-radius: 5px;
+            width: fit-content;
+        }
+        #log {
+            background: #111;
+            color: #0f0;
+            padding: 15px;
+            height: 400px;
+            overflow-y: scroll;
+            font-family: monospace;
+            border-radius: 5px;
+            border: 1px solid #333;
+        }
+        button {
+            padding: 10px 15px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<h2>MQTT WebSocket Listener</h2>
+
+<div id="status">Status: <span style="color:red;">Disconnected</span></div>
+
+<div id="log"></div>
+
+<button onclick="connectWS()">Reconnect</button>
+
+<script>
+    let ws = null;
+
+    function logMessage(text) {
+        const logDiv = document.getElementById("log");
+        logDiv.innerHTML += text + "<br>";
+        logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    function setStatus(connected) {
+        const status = document.getElementById("status");
+
+        if (connected) {
+            status.innerHTML = 'Status: <span style="color:green;">Connected</span>';
+        } else {
+            status.innerHTML = 'Status: <span style="color:red;">Disconnected</span>';
+        }
+    }
+
+    function connectWS() {
+        if (ws !== null) {
+            ws.close(); // close old connection if exists
+        }
+
+        logMessage("<b>Connecting to WebSocket…</b>");
+
+        ws = new WebSocket("ws://localhost:8000/stream");
+
+        ws.onopen = () => {
+            setStatus(true);
+            logMessage("<b>Connected!</b>");
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                logMessage(
+                    `<span style='color:#0af;'>[${data.topic}]</span> ${JSON.stringify(data.payload)}`
+                );
+            } catch (e) {
+                logMessage("Raw message: " + event.data);
+            }
+        };
+
+        ws.onclose = () => {
+            setStatus(false);
+            logMessage("<b style='color:#f33;'>Connection closed.</b>");
+        };
+
+        ws.onerror = (err) => {
+            logMessage("<b style='color:#f00;'>WebSocket error!</b>");
+        };
+    }
+
+    // Auto-connect when page loads
+    window.onload = connectWS;
+</script>
+
+</body>
+</html>

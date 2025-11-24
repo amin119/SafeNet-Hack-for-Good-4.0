@@ -7,6 +7,12 @@ from typing import List, Dict, Tuple
 
              
 
+BROKER_HOST = "e397e60bce8f4bea88570d6e596d34d1.s1.eu.hivemq.cloud"
+BROKER_PORT = 8883  # TLS Secure Port
+
+MQTT_USERNAME = "hivemq.webclient.1763722536978"
+MQTT_PASSWORD = "u7T9&%so0iD2*UgIAS<y"
+
 # --- General Configuration ---
 CLIENT_ID = f"Secure_Geohash_Publisher_{int(time.time())}"
 TOPIC_PREFIX = "/events/" 
@@ -37,7 +43,7 @@ def get_current_geohash(latitude, longitude, precision=GEOHASH_PRECISION) -> str
 def get_central_topic(latitude, longitude) -> str:
     """Calculates the central Geohash and formats it as the target MQTT topic."""
     geohash_code = get_current_geohash(latitude, longitude)
-    return f"{TOPIC_PREFIX}{geohash_code}"
+    return f"{TOPIC_PREFIX}test"
 
 # --- MQTT Publisher Logic ---
 
