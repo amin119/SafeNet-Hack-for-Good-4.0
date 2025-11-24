@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -32,17 +33,32 @@ class AuthService extends ChangeNotifier {
       final resp = await http.post(url,
           headers: {'Content-Type': 'application/json'}, body: jsonEncode({'email': email, 'password': password, 'confirm_password': confirmPassword}));
       if (resp.statusCode == 200 || resp.statusCode == 201) {
-        final body = jsonDecode(resp.body) as Map<String, dynamic>;
-        accessToken = body['access_token'] as String?;
+        try {
+          final body = jsonDecode(resp.body) as Map<String, dynamic>;
+          accessToken = body['access_token'] as String?;
+        } catch (_) {
+          // backend may return a different shape; continue without token
+          accessToken = null;
+        }
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_email', email);
         if (accessToken != null) await prefs.setString('access_token', accessToken!);
         userEmail = email;
-        // fetch /me to get user id
+        // fetch /me to get user id (only works if backend returned a token)
         await _fetchAndStoreProfile();
         isLoading = false;
         notifyListeners();
         return true;
+      } else {
+        // save server response as lastError to show to user
+        try {
+          lastError = resp.body;
+        } catch (_) {
+          lastError = 'Registration failed: ${resp.statusCode}';
+        }
+        isLoading = false;
+        notifyListeners();
+        return false;
       }
     } catch (_) {}
     isLoading = false;
@@ -116,5 +132,35 @@ class AuthService extends ChangeNotifier {
     userId = null;
     accessToken = null;
     notifyListeners();
+  }
+
+  /// Upload an avatar image file to the backend and store the returned avatar_path in prefs.
+  Future<bool> uploadAvatar(File file) async {
+    if (accessToken == null) return false;
+    try {
+      final uri = Uri.parse('$apiBase/api/v1/users/me/avatar');
+      final req = http.MultipartRequest('POST', uri);
+      req.headers['Authorization'] = 'Bearer $accessToken';
+      // attach file
+      final multipartFile = await http.MultipartFile.fromPath('file', file.path);
+      req.files.add(multipartFile);
+
+      final streamed = await req.send();
+      final resp = await http.Response.fromStream(streamed);
+      if (resp.statusCode == 200) {
+        final body = jsonDecode(resp.body) as Map<String, dynamic>;
+        final prefs = await SharedPreferences.getInstance();
+        if (body.containsKey('avatar_path')) {
+          await prefs.setString('avatarPath', body['avatar_path'] ?? '');
+        }
+        // refresh local profile cache
+        await _fetchAndStoreProfile();
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      // ignore/return false on error
+    }
+    return false;
   }
 }

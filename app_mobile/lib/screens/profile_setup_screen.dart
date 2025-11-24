@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:io';
+
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import '../services/auth_service.dart';
 import '../services/settings_service.dart';
 import '../services/localization.dart';
 
@@ -28,6 +32,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   bool _diabetes = false;
   bool _severeAllergies = false;
   bool _epilepsy = false;
+  bool _uploading = false;
+  String? _localAvatarPath;
 
   @override
   void dispose() {
@@ -62,6 +68,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         _diabetes = s.medicalDiabetes;
         _severeAllergies = s.medicalSevereAllergies;
         _epilepsy = s.medicalEpilepsy;
+        _localAvatarPath = s.avatarPath.isNotEmpty ? s.avatarPath : null;
       });
     });
   }
@@ -175,19 +182,42 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       CircleAvatar(
                         radius: 34,
                         backgroundColor: Theme.of(context).cardColor,
-                        backgroundImage: const NetworkImage('https://picsum.photos/200'), // replace with real avatar if available
+                        backgroundImage: _localAvatarPath != null
+                            ? NetworkImage('$apiBase/${_localAvatarPath!.replaceAll('\\', '/')}') as ImageProvider
+                            : const NetworkImage('https://picsum.photos/200'),
                       ),
                       Positioned(
                         right: -2,
                         bottom: -2,
                         child: GestureDetector(
-                          onTap: () {
-                            // TODO: pick image
+                          onTap: () async {
+                            final picker = ImagePicker();
+                            final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024);
+                            if (picked == null) return;
+                            setState(() => _uploading = true);
+                            try {
+                              final file = File(picked.path);
+                              final auth = context.read<AuthService>();
+                              final success = await auth.uploadAvatar(file);
+                              if (success) {
+                                // persist avatar path in SettingsService
+                                final settings = context.read<SettingsService>();
+                                // AuthService.uploadAvatar already stored avatarPath in SharedPreferences; reload
+                                await settings.load();
+                                setState(() => _localAvatarPath = settings.avatarPath.isNotEmpty ? settings.avatarPath : null);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'avatar_upload_failed'))));
+                              }
+                            } catch (e) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'avatar_upload_failed'))));
+                            } finally {
+                              if (mounted) setState(() => _uploading = false);
+                            }
                           },
-                            child: Container(
+                          child: Container(
                             decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2)),
                             padding: const EdgeInsets.all(6),
-                            child: Icon(Icons.edit, color: Theme.of(context).colorScheme.onPrimary, size: 16),
+                            child: _uploading ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary, strokeWidth: 2)) : Icon(Icons.edit, color: Theme.of(context).colorScheme.onPrimary, size: 16),
                           ),
                         ),
                       )
@@ -397,7 +427,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   width: double.infinity,
                   height: 56,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       // Save profile data into SettingsService then navigate to Home
                       final settings = context.read<SettingsService>();
                       if (_fullNameCtrl.text.trim().isNotEmpty) settings.setName(_fullNameCtrl.text.trim());
@@ -421,7 +451,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       settings.setShareCrashData(_shareCrash);
                       settings.setLocationSharing(_shareLocation);
 
-                      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+                      // After completing profile setup: if the user is already authenticated,
+                      // send them to Home. If they are not authenticated (onboarding flow),
+                      // sign them out and send to Sign In so they can log in.
+                      final auth = context.read<AuthService>();
+                      final isLoggedIn = auth.accessToken != null && auth.accessToken!.isNotEmpty;
+                      if (isLoggedIn) {
+                        Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+                      } else {
+                        try {
+                          await auth.signOut();
+                        } catch (_) {}
+                        Navigator.of(context).pushNamedAndRemoveUntil('/signin', (route) => false);
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).primaryColor,

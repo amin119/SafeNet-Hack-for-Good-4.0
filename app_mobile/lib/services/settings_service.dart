@@ -24,6 +24,8 @@ class SettingsService extends ChangeNotifier {
   bool medicalSevereAllergies = false;
   bool medicalEpilepsy = false;
   String medicalOther = '';
+  // Avatar path returned by backend after upload
+  String avatarPath = '';
 
   // Theme preference: true = dark, false = light
   bool isDark = true;
@@ -60,6 +62,7 @@ class SettingsService extends ChangeNotifier {
     medicalEpilepsy = p.getBool('medical_epilepsy') ?? false;
     medicalOther = p.getString('medical_other') ?? '';
     licensePlate = p.getString('licensePlate') ?? licensePlate;
+    avatarPath = p.getString('avatarPath') ?? avatarPath;
     notifyListeners();
   }
 
@@ -159,6 +162,18 @@ class SettingsService extends ChangeNotifier {
   void setEmergencyContactName(String v) {
     emergencyContactName = v;
     _saveString('emergencyContactName', v);
+    notifyListeners();
+  }
+
+  /// Persist the user's avatar path returned by the backend. Passing an empty string clears it.
+  Future<void> setAvatarPath(String v) async {
+    avatarPath = v;
+    final p = await SharedPreferences.getInstance();
+    if (v.isEmpty) {
+      await p.remove('avatarPath');
+    } else {
+      await p.setString('avatarPath', v);
+    }
     notifyListeners();
   }
 
