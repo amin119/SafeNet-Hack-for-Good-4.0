@@ -66,7 +66,7 @@ class BottomNavBar extends StatelessWidget implements PreferredSizeWidget {
               // spacer for FAB center
               SizedBox(width: 56),
               item(Icons.explore, t(context, 'explore'), 2),
-              item(Icons.settings, t(context, 'settings'), 3),
+              item(Icons.contact_phone, t(context, 'emergency_contacts'), 3),
             ],
           ),
         ),

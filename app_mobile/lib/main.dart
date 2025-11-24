@@ -7,6 +7,7 @@ import 'screens/forgot_password_screen.dart';
 import 'screens/permissions_screen.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/emergency_contacts_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
@@ -174,6 +175,7 @@ class SafeNetApp extends StatelessWidget {
         '/permissions': (_) => const PermissionsScreen(),
   '/profile': (_) => const ProfileScreen(),
   '/profile/edit': (_) => const ProfileSetupScreen(),
+  '/emergency': (_) => const EmergencyContactsScreen(),
         '/home': (_) => const HomeScreen(),
         '/connect': (_) => const ConnectDeviceScreen(),
         '/history': (_) => const HistoryScreen(),
