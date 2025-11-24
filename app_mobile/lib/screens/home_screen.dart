@@ -345,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _connectRelaySocket() async {
     if (_relaySocket != null) return;
-    final uri = Uri.parse('ws://localhost:8888/stream');
+    final uri = Uri.parse('ws://10.0.2.2:8888/stream');
     _addRelayLog('Connecting to $uri');
     try {
       _relaySocket = await WebSocket.connect(uri.toString());
