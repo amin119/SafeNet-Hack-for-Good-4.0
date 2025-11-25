@@ -146,6 +146,29 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
         session.add(ev)
         session.commit()
         session.refresh(ev)
+        # If this event is an accident, persist it as an Incident as well
+        if sub_category == 'accident':
+            try:
+                inc = Incident(
+                    device_id=device_id,
+                    driver_id=driver_id,
+                    category=category,
+                    sub_category=sub_category,
+                    latitude=latitude,
+                    longitude=longitude,
+                    geohash=gh,
+                    timestamp=ts,
+                    score=100.0,
+                    severity='high',
+                    payload=json.dumps(event)
+                )
+                session.add(inc)
+                session.commit()
+                session.refresh(inc)
+                # expose created incident id in the response payload (optional)
+                to_send['incident_id'] = inc.id
+            except Exception as e:
+                print(f"[INCIDENT] Failed to create incident: {e}")
     
     # Publish to MQTT if client is connected
     if mqtt_client:
