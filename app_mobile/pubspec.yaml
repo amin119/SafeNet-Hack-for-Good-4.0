@@ -43,6 +43,10 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   image_picker: ^0.8.7+5
   url_launcher: ^6.1.7
+  # TFLite and camera dependencies for on-device inference
+  camera: ^0.10.0+4
+  tflite_flutter: ^0.12.1
+  image: ^3.2.2
   # Optional: for push notifications (FCM) you can add these and follow setup steps
   # firebase_core: ^2.10.0
   # firebase_messaging: ^14.6.0
@@ -77,6 +81,9 @@ flutter:
   assets:
     - assets/logo.png
     - assets/logo_white.png
+    # Add your TFLite models here (copy models into this folder)
+    - assets/models/eye_tflite.tflite
+    - assets/models/yawn_tflite.tflite
 
 # Configuration for flutter_launcher_icons (generates platform launcher icons)
 flutter_icons:
