@@ -1,4 +1,5 @@
 import React, { createContext, useEffect, useState } from 'react'
+import { API_BASE } from './AuthContext'
 
 export const ThemeContext = createContext({ theme: 'light', setTheme: (t) => {} })
 
@@ -9,8 +10,8 @@ export function ThemeProvider({ children }) {
     let mounted = true
     async function load() {
       try {
-        const res = await fetch('http://localhost:8000/api/v1/settings')
-        if (!res.ok) return
+        const res = await fetch(`${API_BASE}/api/v1/settings`)
+        if (!res.ok) throw new Error('no settings')
         const j = await res.json()
         if (!mounted) return
         const t = j.theme || 'light'

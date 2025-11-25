@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
 import '../models/alert_item.dart';
+import '../services/notification_service.dart';
 import '../services/localization.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -29,23 +30,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _row(AlertItem a) {
     final cs = Theme.of(context).colorScheme;
-    Color bg;
+    // Prefer the shared per-type color defined on NotificationService;
+    // fall back to theme-based colors if a type isn't present.
+    final style = NotificationService.styleMap[a.type];
+    Color bg = style != null ? (style['color'] as Color) : cs.onSurface.withAlpha(31);
     IconData icon;
     switch (a.type) {
       case 'accident':
-        bg = cs.error;
         icon = Icons.car_crash;
         break;
       case 'traffic':
-        bg = cs.secondary;
         icon = Icons.traffic;
         break;
       case 'roadwork':
-  bg = cs.primary.withAlpha(179);
         icon = Icons.construction;
         break;
       default:
-  bg = cs.onSurface.withAlpha(31);
         icon = Icons.location_on;
     }
 
@@ -67,7 +67,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: ListTile(
           leading: CircleAvatar(
             backgroundColor: bg,
-            child: Icon(icon, color: Theme.of(context).colorScheme.onPrimary),
+            child: Icon(icon, color: bg.computeLuminance() > 0.5 ? Colors.black : Colors.white),
           ),
           title: Text(a.title,
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),

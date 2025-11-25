@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { API_BASE } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
 export default function VulnerableDriversTable() {
@@ -12,7 +13,7 @@ export default function VulnerableDriversTable() {
     const fetchDrivers = async () => {
       setLoading(true)
       try {
-        const res = await fetch('http://localhost:8000/api/v1/drivers')
+        const res = await fetch(`${API_BASE}/api/v1/drivers`)
         if (!res.ok) throw new Error(`failed to fetch drivers: ${res.status}`)
         const data = await res.json()
         if (!mounted) return

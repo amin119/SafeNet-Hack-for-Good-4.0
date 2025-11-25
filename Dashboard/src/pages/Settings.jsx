@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useContext } from 'react'
 import { ThemeContext } from '../context/ThemeContext'
-import { useAuth } from '../context/AuthContext'
+import { useAuth, API_BASE } from '../context/AuthContext'
 import Card from '../components/Card'
 import FormField from '../components/FormField'
 import PageHeader from '../components/PageHeader'
@@ -43,7 +43,7 @@ export default function Settings() {
     let mounted = true
     async function loadSettings() {
       try {
-        const res = await fetch('http://localhost:8000/api/v1/settings')
+        const res = await fetch(`${API_BASE}/api/v1/settings`)
         if (!res.ok) {
           throw new Error('Failed to load settings')
         }
@@ -137,7 +137,7 @@ export default function Settings() {
     }
 
     try {
-      const res = await fetch('http://localhost:8000/api/v1/settings', {
+      const res = await fetch(`${API_BASE}/api/v1/settings`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(adminPayload),

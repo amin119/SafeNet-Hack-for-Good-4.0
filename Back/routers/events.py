@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Query, Depends, Body, Request
 from datetime import datetime
 import uuid
 import json
@@ -24,7 +24,7 @@ async def upload_snapshot(device_id: str = Form(...), timestamp: str = Form(...)
 
 
 @router.post("/api/v1/events")
-async def post_event(background_tasks: BackgroundTasks, event: dict):
+async def post_event(background_tasks: BackgroundTasks, request: Request, event: dict = Body(...)):
     """Post a driving event with geohash calculation and car info enrichment.
     
     Input format:
@@ -43,11 +43,27 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     4. Save event with geohash
     5. Return event data with car details (for publishing to /events/:geohash)
     """
-    category = event.get("category")
-    sub_category = event.get("sub_category")
-    device_id = event.get("device_id")
-    latitude = event.get("latitude")
-    longitude = event.get("longitude")
+    # Read raw payload (log for debugging) and support payloads wrapped inside a `payload` key.
+    try:
+        raw = await request.json()
+    except Exception:
+        raw = event
+
+    # If the client wrapped the payload (some clients do), extract it
+    if isinstance(raw, dict) and 'payload' in raw and isinstance(raw['payload'], dict):
+        payload_dict = raw['payload']
+    elif isinstance(event, dict):
+        payload_dict = event
+    else:
+        payload_dict = raw
+
+    print(f"[EVENTS] Received payload: {payload_dict}")
+
+    category = payload_dict.get("category")
+    sub_category = payload_dict.get("sub_category")
+    device_id = payload_dict.get("device_id")
+    latitude = payload_dict.get("latitude")
+    longitude = payload_dict.get("longitude")
     
     # Validate required fields
     if not all([category, sub_category, device_id, latitude is not None, longitude is not None]):
@@ -76,7 +92,7 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise HTTPException(status_code=400, detail="Invalid coordinates")
     
-    ts_raw = event.get("timestamp")
+    ts_raw = payload_dict.get("timestamp")
     try:
         ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")) if ts_raw else datetime.utcnow()
     except Exception:
@@ -140,12 +156,42 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
             longitude=longitude,
             geohash=gh,
             timestamp=ts,
-            payload=json.dumps(event)
+            payload=json.dumps(payload_dict)
         )
-        
         session.add(ev)
-        session.commit()
+        try:
+            session.commit()
+        except Exception as db_e:
+            # log detailed info for debugging and rollback
+            print(f"[EVENTS][ERROR] DB commit failed: {db_e}; payload: {payload_dict}")
+            session.rollback()
+            raise HTTPException(status_code=500, detail="Database error while storing event")
         session.refresh(ev)
+        # capture values we need after the session closes to avoid DetachedInstanceError
+        saved_event_id = ev.event_id
+        # If this event is an accident, persist it as an Incident as well
+        if sub_category == 'accident':
+            try:
+                inc = Incident(
+                    device_id=device_id,
+                    driver_id=driver_id,
+                    category=category,
+                    sub_category=sub_category,
+                    latitude=latitude,
+                    longitude=longitude,
+                    geohash=gh,
+                    timestamp=ts,
+                    score=100.0,
+                    severity='high',
+                    payload=json.dumps(event)
+                )
+                session.add(inc)
+                session.commit()
+                session.refresh(inc)
+                # expose created incident id in the response payload (optional)
+                to_send['incident_id'] = inc.id
+            except Exception as e:
+                print(f"[INCIDENT] Failed to create incident: {e}")
     
     # Publish to MQTT if client is connected
     if mqtt_client:
@@ -160,7 +206,7 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
     
     # Return event data with car details (for publishing to broker)
     return {
-        "event_id": ev.event_id,
+        "event_id": saved_event_id,
         "status": "stored",
         "geohash": gh,
         "topic": f"/events/{gh}",
@@ -183,7 +229,7 @@ async def post_event(background_tasks: BackgroundTasks, event: dict):
         },
         # Data saved to database
         "saved_data": {
-            "event_id": ev.event_id,
+            "event_id": saved_event_id,
             "category": category,
             "sub_category": sub_category,
             "latitude": latitude,

@@ -2,9 +2,9 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 
 const AuthContext = createContext(null)
 
-// Default to localhost backend in dev when VITE_API_BASE is not set.
-// In production set `VITE_API_BASE` in your environment to the real API URL.
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
+// Default to the provided backend when VITE_API_BASE is not set.
+// In production set `VITE_API_BASE` in your environment to override this.
+export const API_BASE = import.meta.env.VITE_API_BASE || 'http://34.155.156.190:8000'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -71,7 +71,14 @@ export function AuthProvider({ children }) {
   function fetchWithAuth(input, init = {}) {
     const headers = new Headers(init.headers || {})
     if (token) headers.set('Authorization', `Bearer ${token}`)
-    return fetch(input, { ...init, headers })
+
+    // If a relative path is provided, prefix with API_BASE so callers can pass '/api/..'
+    let target = input
+    if (typeof input === 'string' && input.startsWith('/')) {
+      target = `${API_BASE}${input}`
+    }
+
+    return fetch(target, { ...init, headers })
   }
 
   return (

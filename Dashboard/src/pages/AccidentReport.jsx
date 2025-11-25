@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { API_BASE } from '../context/AuthContext'
 import Card from '../components/Card'
 import PageHeader from '../components/PageHeader'
 import InfoGrid from '../components/InfoGrid'
@@ -24,7 +25,7 @@ export default function AccidentReport() {
       if (!device) return
       setLoading(true)
       try {
-        const res = await fetch(`http://localhost:8000/api/v1/reports/accident/${encodeURIComponent(device)}`)
+        const res = await fetch(`${API_BASE}/api/v1/reports/accident/${encodeURIComponent(device)}`)
         if (!res.ok) throw new Error(`fetch accident report failed: ${res.status}`)
         const data = await res.json()
         if (mounted) setReport(data)
