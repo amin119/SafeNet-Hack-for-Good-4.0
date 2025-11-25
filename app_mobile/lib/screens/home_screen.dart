@@ -64,38 +64,54 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _activeAlertCard(AlertItem a) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
-      child: Material(
-        color: Theme.of(context).primaryColor,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-          child: Row(
-            children: [
-              Icon(Icons.car_crash, color: Theme.of(context).colorScheme.onPrimary, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(a.title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary, fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    // show the same multi-line subtitle used for notifications and history
-                    Text(a.subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary.withAlpha(230)), maxLines: 3, overflow: TextOverflow.ellipsis),
-                  ],
-                ),
+      child: Builder(
+        builder: (context) {
+          final style = NotificationService.styleMap[a.type] ?? {'color': Theme.of(context).primaryColor, 'icon': '@mipmap/ic_launcher'};
+          final Color bg = style['color'] as Color? ?? Theme.of(context).primaryColor;
+          // Use a subtle card background with a colored sidebar to indicate type
+          return Material(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+              child: Row(
+                children: [
+                  // colored sidebar
+                  Container(width: 8, height: 80, decoration: BoxDecoration(color: bg, borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), bottomLeft: Radius.circular(12))),),
+                  const SizedBox(width: 12),
+                  Icon(Icons.car_crash, color: Theme.of(context).colorScheme.onSurface, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(a.title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 6),
+                          // show the same multi-line subtitle used for notifications and history
+                          Text(a.subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withAlpha(191)), maxLines: 4, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12.0),
+                    child: ElevatedButton(
+                      onPressed: () => _dismiss(a),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).cardColor.withAlpha(31),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        elevation: 0,
+                      ),
+                      child: Text(t(context, 'dismiss'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface)),
+                    ),
+                  )
+                ],
               ),
-              ElevatedButton(
-                onPressed: () => _dismiss(a),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).cardColor.withAlpha(31),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  elevation: 0,
-                ),
-                child: Text(t(context, 'dismiss'), style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary)),
-              )
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -425,12 +441,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (_relayMessages.length > 200) _relayMessages.removeRange(200, _relayMessages.length);
     _addRelayLog('Received message');
 
-    // add to app history so it appears on the History screen
-    try {
-      svc.addHistoryFromRelay(m);
-    } catch (e) {
-      print('[RELAY] Failed to add to history: $e');
-    }
+    // Defer adding to history until we compute device GPS so history entries
+    // match the notification and UI (we will call addHistoryFromRelay below
+    // after attempting to get device location and formatting).
 
     // If payload is JSON and contains driver/device fields, build a readable
     // sentence and create an AlertItem so it appears in the active alert card.
@@ -476,8 +489,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           svc.addAlert(newAlert);
           _addRelayLog('Converted relay JSON into active alert');
 
-          // Save to history (addHistoryFromRelay already uses the same formatter)
-          // svc.addHistoryFromRelay(m); // already called above
+          // Save to history using the same formatter and device GPS (if any)
+          try {
+            svc.addHistoryFromRelay(m, userLat: userLat, userLon: userLon);
+          } catch (e) {
+            print('[RELAY] Failed to add to history: $e');
+          }
 
           // Show a local notification with the same formatted body
           try {

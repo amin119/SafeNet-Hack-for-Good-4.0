@@ -67,7 +67,7 @@ class AlertService extends ChangeNotifier {
   /// Add a history entry that originates from the relay websocket.
   /// The `raw` value may be plain text or a JSON object with fields
   /// like `title`, `subtitle`, `message`, and `type`.
-  void addHistoryFromRelay(String raw) {
+  void addHistoryFromRelay(String raw, {double? userLat, double? userLon}) {
     String title = 'Relay Event';
     String subtitle = raw;
     String type = 'relay';
@@ -76,7 +76,7 @@ class AlertService extends ChangeNotifier {
       final parsed = jsonDecode(raw);
       if (parsed is Map) {
         // Delegate to central formatter so history entries match notifications and UI
-        final formatted = formatRelayPayload(parsed);
+        final formatted = formatRelayPayload(parsed, userLat: userLat, userLon: userLon);
         title = formatted['title'] as String? ?? title;
         subtitle = formatted['subtitle'] as String? ?? subtitle;
         type = formatted['type'] as String? ?? type;
@@ -157,9 +157,22 @@ class AlertService extends ChangeNotifier {
     parts.add('$vehicle$colorPart — $distanceText away');
     if (emergencyName.isNotEmpty || emergencyNumber.isNotEmpty) parts.add('Emergency: ${emergencyName.isNotEmpty ? emergencyName : ''}${emergencyNumber.isNotEmpty ? ' (' + emergencyNumber + ')' : ''}');
     parts.add('Medical: $medSummary');
-    final subtitle = parts.join('\n');
+    final baseSubtitle = parts.join('\n');
 
     final type = sub.isNotEmpty ? sub : (category.isNotEmpty ? category : 'relay');
+
+    // Determine source label: prefer explicit device coords passed in, then
+    // broker-provided user coords, otherwise fallback.
+    String source;
+    if (userLat != null && userLon != null) {
+      source = 'device';
+    } else if ((parsed['user_latitude'] ?? parsed['your_latitude']) != null) {
+      source = 'broker';
+    } else {
+      source = 'fallback';
+    }
+
+    final subtitle = '$baseSubtitle\nSource: $source';
 
     return {
       'title': title,
@@ -167,6 +180,7 @@ class AlertService extends ChangeNotifier {
       'type': type,
       'meters': meters,
       'distanceText': distanceText,
+      'source': source,
     };
   }
   // Simple Haversine implementation to compute meters between two lat/lon pairs

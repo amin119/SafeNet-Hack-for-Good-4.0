@@ -9,6 +9,17 @@ class NotificationService {
   static final NotificationService _instance = NotificationService._privateConstructor();
   factory NotificationService() => _instance;
 
+  // Shared style map used by notifications and UI. Keep in sync with any
+  // UI components that want the same per-type color/icon.
+  static const Map<String, Map<String, dynamic>> styleMap = {
+    'drowsiness': {'color': Color(0xFFFFA000), 'icon': '@drawable/ic_drowsiness'},
+    'distraction': {'color': Color(0xFFFF7043), 'icon': '@drawable/ic_distraction'},
+    'accident': {'color': Color(0xFFD32F2F), 'icon': '@drawable/ic_accident'},
+    'emotions': {'color': Color(0xFF7B1FA2), 'icon': '@drawable/ic_emotions'},
+    'driving': {'color': Color(0xFF1976D2), 'icon': '@drawable/ic_driving'},
+    'environment': {'color': Color(0xFF388E3C), 'icon': '@drawable/ic_environment'},
+  };
+
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   late final AndroidNotificationChannel _channel;
   GlobalKey<NavigatorState>? navigatorKey;
@@ -72,19 +83,10 @@ class NotificationService {
   Future<void> showHighRiskAlert({required String title, required String body, Map<String, dynamic>? data}) async {
     final payload = json.encode({'type': data?['type'] ?? 'alert', ...?data});
 
-    // Mapping of event subcategories to a color and (optional) Android icon resource name.
-    // Icon resource should be added to Android mipmap/drawable if you want distinct icons.
-  const Map<String, Map<String, dynamic>> styleMap = {
-      'drowsiness': {'color': Color(0xFFFFA000), 'icon': '@mipmap/ic_launcher'},
-      'distraction': {'color': Color(0xFFFF7043), 'icon': '@mipmap/ic_launcher'},
-      'accident': {'color': Color(0xFFD32F2F), 'icon': '@mipmap/ic_launcher'},
-      'emotions': {'color': Color(0xFF7B1FA2), 'icon': '@mipmap/ic_launcher'},
-      'driving': {'color': Color(0xFF1976D2), 'icon': '@mipmap/ic_launcher'},
-      'environment': {'color': Color(0xFF388E3C), 'icon': '@mipmap/ic_launcher'},
-    };
-
+    // Reuse the shared style map defined on the service so UI and notifications
+    // stay consistent.
     final type = (data?['type'] ?? 'alert').toString();
-  final style = styleMap[type] ?? {'color': const Color(0xFFE53935), 'icon': '@mipmap/ic_launcher'};
+    final style = NotificationService.styleMap[type] ?? {'color': const Color(0xFFE53935), 'icon': '@mipmap/ic_launcher'};
     final Color color = style['color'] as Color;
     final String icon = style['icon'] as String;
 
