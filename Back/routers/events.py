@@ -25,37 +25,18 @@ async def upload_snapshot(device_id: str = Form(...), timestamp: str = Form(...)
 
 @router.post("/api/v1/events")
 async def post_event(background_tasks: BackgroundTasks, request: Request, event: dict = Body(...)):
-    """Post a driving event with geohash calculation and car info enrichment.
+    """Post a driving event with geohash calculation and car info enrichment."""
     
-    Input format:
-    {
-        "category": "driver" or "environment",
-        "sub_category": "drowsiness", "emotions", etc.,
-        "device_id": "device_uuid",
-        "latitude": 48.8566,
-        "longitude": 2.3522
-    }
-    
-    Process:
-    1. Validate input
-    2. Fetch device and linked user (car details)
-    3. Calculate geohash from coordinates
-    4. Save event with geohash
-    5. Return event data with car details (for publishing to /events/:geohash)
-    """
-    # Read raw payload (log for debugging) and support payloads wrapped inside a `payload` key.
+    # Read raw payload safely
     try:
         raw = await request.json()
-    except Exception:
+    except:
         raw = event
 
-    # If the client wrapped the payload (some clients do), extract it
     if isinstance(raw, dict) and 'payload' in raw and isinstance(raw['payload'], dict):
         payload_dict = raw['payload']
-    elif isinstance(event, dict):
-        payload_dict = event
     else:
-        payload_dict = raw
+        payload_dict = raw if isinstance(raw, dict) else event
 
     print(f"[EVENTS] Received payload: {payload_dict}")
 
@@ -64,19 +45,19 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
     device_id = payload_dict.get("device_id")
     latitude = payload_dict.get("latitude")
     longitude = payload_dict.get("longitude")
-    
+
     # Validate required fields
     if not all([category, sub_category, device_id, latitude is not None, longitude is not None]):
         raise HTTPException(
             status_code=400,
             detail="category, sub_category, device_id, latitude, and longitude are required"
         )
-    
+
     # Validate category
     valid_categories = ["driver", "environment"]
     if category not in valid_categories:
         raise HTTPException(status_code=400, detail=f"category must be one of {valid_categories}")
-    
+
     # Validate sub_category
     valid_subcategories = {
         "driver": ["drowsiness", "emotions", "distraction", "driving"],
@@ -87,45 +68,53 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
             status_code=400,
             detail=f"sub_category must be one of {valid_subcategories[category]} for category '{category}'"
         )
-    
+
     # Validate coordinates
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise HTTPException(status_code=400, detail="Invalid coordinates")
-    
+
     ts_raw = payload_dict.get("timestamp")
     try:
         ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")) if ts_raw else datetime.utcnow()
-    except Exception:
+    except:
         ts = datetime.utcnow()
-    
-    # Calculate geohash
+
+    # Compute geohash
     gh = geohash(latitude, longitude, precision=6)
-    
-    # Fetch device and car details
+
+    # Prepare default enrichment fields
     car_make = None
     car_model = None
     car_color = None
     user = None
-    driver_id = device_id  # Default to device_id
-    
+    driver_id = device_id
+
     with Session(engine) as session:
-        # Get device
-        device_q = select(Device).where(Device.device_id == device_id)
-        device = session.exec(device_q).first()
-        
-        if device and device.user_id:
-            # Get user (car details)
-            user_q = select(User).where(User.id == device.user_id)
+
+        # ----------------------------------------------------------
+        # ❗ FIX: Select ONLY existing columns → No more errors
+        # ----------------------------------------------------------
+        device_q = select(Device.device_id, Device.user_id).where(Device.device_id == device_id)
+        device_row = session.exec(device_q).first()
+
+        if device_row:
+            device_user_id = device_row.user_id
+        else:
+            device_user_id = None
+
+        # Fetch associated user (car details)
+        if device_user_id:
+            user_q = select(User).where(User.id == device_user_id)
             user = session.exec(user_q).first()
-            
+
             if user:
                 car_make = user.car_make
                 car_model = user.car_model
                 car_color = user.car_color
-                driver_id = f"{device.user_id}"  # Use user_id as driver_id
-        
-        # Store event
-        to_send={
+                driver_id = str(device_user_id)
+
+        # Create full event payload
+        to_send = {
             "category": category,
             "sub_category": sub_category,
             "device_id": device_id,
@@ -136,7 +125,6 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
             "car_make": car_make,
             "car_model": car_model,
             "car_color": car_color,
-            # Medical info
             "emergency_contact_name": user.emergency_contact_name if user else None,
             "emergency_number": user.emergency_number if user else None,
             "medical_diabetes": user.medical_diabetes if user else False,
@@ -145,7 +133,8 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
             "medical_other": user.medical_other if user else None,
             "birth_date": user.birth_date.isoformat() if user and user.birth_date else None
         }
-        
+
+        # Save event
         ev = Event(
             event_id=str(uuid.uuid4()),
             device_id=device_id,
@@ -159,18 +148,19 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
             payload=json.dumps(payload_dict)
         )
         session.add(ev)
+
         try:
             session.commit()
         except Exception as db_e:
-            # log detailed info for debugging and rollback
             print(f"[EVENTS][ERROR] DB commit failed: {db_e}; payload: {payload_dict}")
             session.rollback()
             raise HTTPException(status_code=500, detail="Database error while storing event")
+
         session.refresh(ev)
-        # capture values we need after the session closes to avoid DetachedInstanceError
         saved_event_id = ev.event_id
-        # If this event is an accident, persist it as an Incident as well
-        if sub_category == 'accident':
+
+        # If event is accident -> store also in Incident
+        if sub_category == "accident":
             try:
                 inc = Incident(
                     device_id=device_id,
@@ -182,35 +172,31 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
                     geohash=gh,
                     timestamp=ts,
                     score=100.0,
-                    severity='high',
-                    payload=json.dumps(event)
+                    severity="high",
+                    payload=json.dumps(payload_dict)
                 )
                 session.add(inc)
                 session.commit()
                 session.refresh(inc)
-                # expose created incident id in the response payload (optional)
-                to_send['incident_id'] = inc.id
+                to_send["incident_id"] = inc.id
             except Exception as e:
                 print(f"[INCIDENT] Failed to create incident: {e}")
-    
-    # Publish to MQTT if client is connected
+
+    # Publish to MQTT
     if mqtt_client:
-        target_topic = f"/events/{gh}"
-        payload_str = json.dumps(to_send, indent=2)
-        
         try:
-            result = mqtt_client.publish(target_topic, payload_str, qos=1)
-            print(f"[MQTT] Published to {target_topic}: {result.rc}")
+            topic = f"/events/{gh}"
+            mqtt_client.publish(topic, json.dumps(to_send, indent=2), qos=1)
+            print(f"[MQTT] Published to {topic}")
         except Exception as e:
-            print(f"[MQTT ERROR] Failed to publish: {e}")
-    
-    # Return event data with car details (for publishing to broker)
+            print(f"[MQTT ERROR] {e}")
+
+    # Final API response
     return {
         "event_id": saved_event_id,
         "status": "stored",
         "geohash": gh,
         "topic": f"/events/{gh}",
-        # Data to publish to broker
         "publish_data": {
             "category": category,
             "sub_category": sub_category,
@@ -227,7 +213,6 @@ async def post_event(background_tasks: BackgroundTasks, request: Request, event:
             "medical_other": to_send["medical_other"],
             "birth_date": to_send["birth_date"]
         },
-        # Data saved to database
         "saved_data": {
             "event_id": saved_event_id,
             "category": category,
