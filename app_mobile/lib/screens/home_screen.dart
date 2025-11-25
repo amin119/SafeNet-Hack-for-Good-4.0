@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'dart:io';
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 // math utilities not required here; distance computation is centralized in AlertService
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +10,10 @@ import '../models/alert_item.dart';
 import 'package:provider/provider.dart';
 import '../services/localization.dart';
 import '../services/permissions_service.dart';
+import '../services/auth_service.dart';
+import '../services/background_camera_service.dart';
+import '../services/device_service.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/notification_service.dart';
 import '../services/location_service.dart';
@@ -28,8 +33,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final svc = AlertService.instance;
-  // If you want to compute distance in the HomeScreen directly replace the
-  // logic here; currently distance text is provided by AlertService.formatRelayPayload.
+  final BackgroundCameraService _bgCam = BackgroundCameraService();
   // wave animation moved to reusable WaveRipple widget
   bool _startAnimating = false;
   WebSocket? _relaySocket;
@@ -255,14 +259,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               return;
                             }
 
+                            // permissions granted — ensure user is authenticated
+                            final auth = context.read<AuthService>();
+                            if (auth.accessToken == null) {
+                              // No token: stop animation and send user to login screen
+                              setState(() => _startAnimating = false);
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'please_login_to_continue'))));
+                              Navigator.of(context).pushNamed('/login');
+                              return;
+                            }
+
                             // permissions granted — toggle driving state (WaveRipple will continue because svc.isDriving is true)
                             svc.setDriving(!svc.isDriving);
                             // connect/disconnect to local relay websocket depending on new driving state
                             try {
                               if (svc.isDriving) {
                                 await _connectRelaySocket();
+                                // start camera in background (no UI navigation)
+                                print('[HOME] Starting background camera service');
+                                try {
+                                  await _bgCam.init(autoStart: true);
+                                } catch (e) {
+                                  print('[HOME] Failed to start background camera: $e');
+                                }
                               } else {
                                 await _disconnectRelaySocket();
+                                print('[HOME] Stopping background camera service');
+                                try {
+                                  await _bgCam.stop();
+                                } catch (e) {
+                                  print('[HOME] Failed to stop background camera: $e');
+                                }
                               }
                             } catch (e) {
                               print('[RELAY] Socket lifecycle error: $e');
@@ -333,24 +360,56 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       floatingActionButton: FloatingActionButton(
         backgroundColor: Theme.of(context).primaryColor,
         onPressed: () async {
-          // quick-add an alert for demo (simulate new incoming alert)
-          // capture scaffold messenger and localized string before any async gaps to avoid using BuildContext after await
+          // Report accident: request location, POST to backend, and add local alert
           final messenger = ScaffoldMessenger.of(context);
-          final msg = t(context, 'new_alert_added');
-          final newAlert = svc.createAlert(title: 'Wrong Way Driver', subtitle: 'Reported on I-80 E', type: 'accident', distance: '500m');
-          svc.addAlert(newAlert);
 
-          // request notification permission (Android 13+ / iOS)
-          try {
-            final status = await Permission.notification.request();
-            if (status.isGranted || status.isLimited) {
-              // show a local notification similar to the screenshot (don't await to avoid context-after-await)
-              NotificationService().showAccidentAheadAlert(meters: 500);
-            }
-          } catch (_) {
-            // ignore permission errors in debug flow
+          // Ensure we have permission and ask user if needed
+          final perms = context.read<PermissionsService>();
+          await perms.requestLocation();
+          if (!perms.location) {
+            messenger.showSnackBar(SnackBar(content: Text(t(context, 'location_permission_required'))));
+            return;
           }
-          messenger.showSnackBar(SnackBar(content: Text(msg)));
+
+          try {
+            // Ensure Geolocator permission state is OK
+            LocationPermission gp = await Geolocator.checkPermission();
+            if (gp == LocationPermission.denied) gp = await Geolocator.requestPermission();
+            if (gp == LocationPermission.denied || gp == LocationPermission.deniedForever) {
+              messenger.showSnackBar(SnackBar(content: Text(t(context, 'location_permission_required'))));
+              return;
+            }
+
+            final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+            final lat = pos.latitude;
+            final lon = pos.longitude;
+
+            // Compose request to backend
+            final deviceSvc = context.read<DeviceService>();
+            final auth = context.read<AuthService>();
+            final deviceId = deviceSvc.connectedDeviceId ?? auth.userId ?? 'mobile-unknown';
+
+            final uri = Uri.parse('$apiBase/api/v1/events');
+            final payload = jsonEncode({
+              'category': 'environment',
+              'sub_category': 'accident',
+              'device_id': deviceId,
+              'latitude': lat,
+              'longitude': lon,
+              'timestamp': DateTime.now().toUtc().toIso8601String()
+            });
+
+            final resp = await http.post(uri, headers: {'Content-Type': 'application/json'}, body: payload);
+            if (resp.statusCode == 200 || resp.statusCode == 201) {
+              messenger.showSnackBar(SnackBar(content: Text(t(context, 'report_sent'))));
+              final newAlert = svc.createAlert(title: 'Accident reported at ${lat.toStringAsFixed(4)},${lon.toStringAsFixed(4)}', subtitle: '', type: 'accident', distance: '');
+              svc.addAlert(newAlert);
+            } else {
+              messenger.showSnackBar(SnackBar(content: Text('Failed to send report: ${resp.statusCode}')));
+            }
+          } catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text('Report error: $e')));
+          }
         },
         child: Icon(Icons.add_alert, color: Theme.of(context).colorScheme.onPrimary),
       ),
@@ -370,7 +429,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _connectRelaySocket() async {
     if (_relaySocket != null) return;
-    final uri = Uri.parse('ws://10.0.2.2:8888/stream');
+    final uri = Uri.parse('ws://34.155.156.190:8888/stream');
     _addRelayLog('Connecting to $uri');
     try {
       _relaySocket = await WebSocket.connect(uri.toString());
