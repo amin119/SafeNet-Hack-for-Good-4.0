@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'dart:io';
 import 'dart:convert';
-import 'dart:math';
+// math utilities not required here; distance computation is centralized in AlertService
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/alert_service.dart';
@@ -11,21 +11,14 @@ import '../services/localization.dart';
 import '../services/permissions_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/notification_service.dart';
+import '../services/location_service.dart';
+// Distance computation uses `LocationService` (device GPS) when available.
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/wave_ripple.dart';
 // Navigation uses named routes from main.dart; keep imports minimal
 
-// Haversine formula to compute distance (in meters) between two lat/lon points.
-double _haversineMeters(double lat1, double lon1, double lat2, double lon2) {
-  const R = 6371000.0; // Earth's radius in meters
-  final dLat = (lat2 - lat1) * (3.141592653589793 / 180.0);
-  final dLon = (lon2 - lon1) * (3.141592653589793 / 180.0);
-  final rLat1 = lat1 * (3.141592653589793 / 180.0);
-  final rLat2 = lat2 * (3.141592653589793 / 180.0);
-  final a = (sin(dLat / 2) * sin(dLat / 2)) + (cos(rLat1) * cos(rLat2) * sin(dLon / 2) * sin(dLon / 2));
-  final c = 2 * atan2(sqrt(a), sqrt(1 - a));
-  return R * c;
-}
+// Distance computation is centralized in AlertService.formatRelayPayload for
+// consistent behavior across notifications, UI and history.
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,6 +28,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final svc = AlertService.instance;
+  // If you want to compute distance in the HomeScreen directly replace the
+  // logic here; currently distance text is provided by AlertService.formatRelayPayload.
   // wave animation moved to reusable WaveRipple widget
   bool _startAnimating = false;
   WebSocket? _relaySocket;
@@ -84,7 +79,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   children: [
                     Text(a.title, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary, fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    Text(a.distance, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary.withAlpha(230))),
+                    // show the same multi-line subtitle used for notifications and history
+                    Text(a.subtitle, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onPrimary.withAlpha(230)), maxLines: 3, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
@@ -423,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {});
   }
 
-  void _addRelayMessage(String m) {
+  Future<void> _addRelayMessage(String m) async {
     final ts = DateTime.now().toIso8601String();
     _relayMessages.insert(0, '[$ts] ${_shortPreview(m, 400)}');
     if (_relayMessages.length > 200) _relayMessages.removeRange(200, _relayMessages.length);
@@ -445,75 +441,60 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (parsed.containsKey('payload') && parsed['payload'] is Map) {
           parsed = parsed['payload'];
         }
-        final category = parsed['category']?.toString() ?? '';
-        final sub = parsed['sub_category']?.toString() ?? parsed['subCategory']?.toString() ?? '';
-        final device = parsed['device_id']?.toString() ?? '';
-  final lat = parsed['latitude']?.toString() ?? '';
-  final lon = parsed['longitude']?.toString() ?? '';
-  final driverLatRaw = parsed['driver_latitude'] ?? parsed['driverLatitude'] ?? parsed['driver_lat'] ?? null;
-  final driverLonRaw = parsed['driver_longitude'] ?? parsed['driverLongitude'] ?? parsed['driver_lon'] ?? null;
-  final distanceMetersRaw = parsed['distance_meters'] ?? parsed['distanceMeters'] ?? null;
-        final geohash = parsed['geohash']?.toString() ?? '';
-        final timestamp = parsed['timestamp']?.toString() ?? ts;
-        final make = parsed['car_make']?.toString() ?? '';
-        final model = parsed['car_model']?.toString() ?? '';
-        final color = parsed['car_color']?.toString() ?? '';
 
-        // Build a front-facing sentence as requested
-        final buffer = StringBuffer();
-        if (category.isNotEmpty) {
-          buffer.write('${category[0].toUpperCase()}${category.substring(1)}');
-        } else {
-          buffer.write('Event');
-        }
-        if (sub.isNotEmpty) buffer.write(' - $sub');
-        buffer.write(': ');
-        if (device.isNotEmpty) buffer.write('device $device reported ');
-        if (make.isNotEmpty || model.isNotEmpty) {
-          buffer.write('${make.isNotEmpty ? make + ' ' : ''}${model.isNotEmpty ? model : ''}');
-        } else {
-          buffer.write('a vehicle');
-        }
-        if (color.isNotEmpty) buffer.write(' ($color)');
-        if (lat.isNotEmpty && lon.isNotEmpty) {
-          buffer.write(' at $lat,$lon');
-        } else if (geohash.isNotEmpty) {
-          buffer.write(' near geohash $geohash');
-        }
-        buffer.write(' at $timestamp');
-
-        final sentence = buffer.toString();
-
-        // create and add alert so it appears in the active alerts list
         try {
-          // Determine a human-friendly distance string. Prefer server-provided distance_meters; otherwise compute from driver/event coords.
-          String distanceStr = '';
-          double? meters;
-          if (distanceMetersRaw != null) {
-            try {
-              meters = (distanceMetersRaw is num) ? distanceMetersRaw.toDouble() : double.tryParse(distanceMetersRaw.toString());
-            } catch (_) {
-              meters = null;
+          // Try to obtain device GPS first (short timeout). If available, pass
+          // device coordinates to the formatter so distance is computed from phone.
+          double? userLat;
+          double? userLon;
+          try {
+            final pos = await LocationService.instance.getCurrentPosition();
+            if (pos != null) {
+              userLat = pos.latitude;
+              userLon = pos.longitude;
+            } else {
+              final last = await LocationService.instance.getLastKnownPosition();
+              if (last != null) {
+                userLat = last.latitude;
+                userLon = last.longitude;
+              }
             }
-          }
-          if (meters == null && driverLatRaw != null && driverLonRaw != null && lat.isNotEmpty && lon.isNotEmpty) {
-            // compute Haversine distance between driver coords and event coords (more accurate than plain Euclidean on lat/lon)
-            double? dLat = double.tryParse(lat.toString());
-            double? dLon = double.tryParse(lon.toString());
-            double? drvLat = double.tryParse(driverLatRaw.toString());
-            double? drvLon = double.tryParse(driverLonRaw.toString());
-            if (dLat != null && dLon != null && drvLat != null && drvLon != null) {
-              meters = _haversineMeters(dLat, dLon, drvLat, drvLon);
-            }
-          }
-          if (meters != null) {
-              // Use integer meters for consistency with notification parsing
-              distanceStr = '${meters.toInt()}m';
+          } catch (_) {
+            // ignore location failures and fall back to broker or emulator coords
           }
 
-          final newAlert = svc.createAlert(title: sentence, subtitle: '', type: sub.isNotEmpty ? sub : (category.isNotEmpty ? category : 'relay'), distance: distanceStr);
+          // Use centralized formatter so notification, app UI and history share identical content
+          final formatted = svc.formatRelayPayload(parsed, userLat: userLat, userLon: userLon);
+          final String title = formatted['title'] as String? ?? 'Relay Event';
+          final String subtitle = formatted['subtitle'] as String? ?? parsed.toString();
+          final String type = formatted['type'] as String? ?? 'relay';
+          final double? meters = formatted['meters'] as double?;
+          final String distanceText = formatted['distanceText'] as String? ?? '';
+
+          // Add active alert (shown in home screen)
+          final newAlert = svc.createAlert(title: title, subtitle: subtitle, type: type, distance: distanceText);
           svc.addAlert(newAlert);
           _addRelayLog('Converted relay JSON into active alert');
+
+          // Save to history (addHistoryFromRelay already uses the same formatter)
+          // svc.addHistoryFromRelay(m); // already called above
+
+          // Show a local notification with the same formatted body
+          try {
+            await NotificationService().showHighRiskAlert(title: title, body: subtitle, data: {'type': type, 'distance_meters': meters?.toInt()});
+          } catch (e) {
+            print('[NOTIF] Failed to show notification: $e');
+          }
+
+          // Accident-specific alert (accented notification)
+          if ((type == 'accident' || type == 'Accident') && meters != null) {
+            try {
+              final int rounded = meters.toInt();
+              NotificationService().showAccidentAheadAlert(meters: rounded);
+            } catch (e) {
+              print('[NOTIF] Failed to show accident notification: $e');
+            }
+          }
         } catch (e) {
           print('[RELAY] Failed to create/add alert: $e');
         }

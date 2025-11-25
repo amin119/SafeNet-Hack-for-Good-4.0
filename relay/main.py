@@ -13,7 +13,7 @@ BROKER_HOST = "e397e60bce8f4bea88570d6e596d34d1.s1.eu.hivemq.cloud"
 BROKER_PORT = 8883
 MQTT_USERNAME = "hivemq.webclient.1763722536978"
 MQTT_PASSWORD = "u7T9&%so0iD2*UgIAS<y"
-TOPIC = "/events/9q8yyk"
+TOPIC = "/events/c2gutr"
 
 # -------------------------------
 # FASTAPI + CORS

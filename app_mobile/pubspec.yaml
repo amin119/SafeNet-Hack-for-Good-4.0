@@ -43,6 +43,8 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   image_picker: ^0.8.7+5
   url_launcher: ^6.1.7
+  # Use a newer location plugin that supports modern Android Gradle (namespace)
+  location: ^8.0.1
   # Optional: for push notifications (FCM) you can add these and follow setup steps
   # firebase_core: ^2.10.0
   # firebase_messaging: ^14.6.0

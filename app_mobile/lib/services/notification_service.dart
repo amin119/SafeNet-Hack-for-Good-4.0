@@ -66,17 +66,37 @@ class NotificationService {
   }
 
   /// Show a high-priority alert notification (immediate).
+  ///
+  /// `data` may contain a `type` key (one of: drowsiness, distraction, accident, emotions, driving, environment)
+  /// which determines the icon/color used on Android. Fallback icon/resource is the app launcher icon.
   Future<void> showHighRiskAlert({required String title, required String body, Map<String, dynamic>? data}) async {
     final payload = json.encode({'type': data?['type'] ?? 'alert', ...?data});
+
+    // Mapping of event subcategories to a color and (optional) Android icon resource name.
+    // Icon resource should be added to Android mipmap/drawable if you want distinct icons.
+  const Map<String, Map<String, dynamic>> styleMap = {
+      'drowsiness': {'color': Color(0xFFFFA000), 'icon': '@mipmap/ic_launcher'},
+      'distraction': {'color': Color(0xFFFF7043), 'icon': '@mipmap/ic_launcher'},
+      'accident': {'color': Color(0xFFD32F2F), 'icon': '@mipmap/ic_launcher'},
+      'emotions': {'color': Color(0xFF7B1FA2), 'icon': '@mipmap/ic_launcher'},
+      'driving': {'color': Color(0xFF1976D2), 'icon': '@mipmap/ic_launcher'},
+      'environment': {'color': Color(0xFF388E3C), 'icon': '@mipmap/ic_launcher'},
+    };
+
+    final type = (data?['type'] ?? 'alert').toString();
+  final style = styleMap[type] ?? {'color': const Color(0xFFE53935), 'icon': '@mipmap/ic_launcher'};
+    final Color color = style['color'] as Color;
+    final String icon = style['icon'] as String;
 
     final androidDetails = AndroidNotificationDetails(
       _channel.id,
       _channel.name,
       channelDescription: _channel.description,
-      importance: Importance.high, // Fixed: Importance.max is not a valid value for Importance enum
+      importance: Importance.high,
       priority: Priority.high,
       styleInformation: BigTextStyleInformation(body),
-      color: const Color(0xFFE53935),
+      color: color,
+      icon: icon,
       // set additional options as needed
     );
     const iosDetails = DarwinNotificationDetails();
@@ -97,7 +117,7 @@ class NotificationService {
     await showHighRiskAlert(
       title: 'HIGH-RISK ALERT',
       body: 'Accident reported ${meters}m ahead. Proceed with caution.',
-      data: {'type': 'alert'},
+      data: {'type': 'accident', 'distance_meters': meters},
     );
   }
 }

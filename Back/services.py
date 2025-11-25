@@ -1,7 +1,7 @@
 import json
 from typing import List, Dict, Any
 from sqlmodel import select
-from models import Device, Incident, Event, AdminSettings
+from models import Device, Incident, Event, AdminSettings, User
 from rules import compute_risk
 from datetime import datetime
 
@@ -32,9 +32,36 @@ def list_drivers(session) -> List[Dict[str, Any]]:
         else:
             label = "High Risk"
 
+        # Fetch linked user to get medical status
+        medical_status = None
+        emergency_contact = None
+        user = None
+        
+        # Try to fetch by user_id first
+        if d.user_id:
+            uq = select(User).where(User.id == d.user_id)
+            user = session.exec(uq).first()
+        
+        # If not found by user_id, try to fetch by email from device config
+        if not user and cfg.get("email"):
+            uq = select(User).where(User.email == cfg.get("email"))
+            user = session.exec(uq).first()
+        
+        if user:
+            # Parse medical_status from CSV string
+            if user.medical_status:
+                medical_status = [s.strip() for s in user.medical_status.split(',') if s.strip()]
+            
+            # Parse emergency_contact from JSON string
+            if user.emergency_contact:
+                try:
+                    emergency_contact = json.loads(user.emergency_contact)
+                except Exception:
+                    emergency_contact = user.emergency_contact
+
         out.append({
             "id": d.device_id,
-            "name": cfg.get("name", d.device_id),
+            "name": user.full_name if user and user.full_name else cfg.get("name", d.device_id),
             "policy": cfg.get("policy", ""),
             "email": cfg.get("email", ""),
             "category": cfg.get("category", ""),
@@ -43,6 +70,14 @@ def list_drivers(session) -> List[Dict[str, Any]]:
             "miles": cfg.get("miles", ""),
             "score": int(round(safety)),
             "scoreLabel": label,
+            "medical_status": medical_status,
+            "emergency_contact": emergency_contact,
+            "car_make": user.car_make if user else None,
+            "car_model": user.car_model if user else None,
+            "car_year": user.car_year if user else None,
+            "license_plate": user.license_plate if user else None,
+            "car_color": user.car_color if user else None,
+            "full_name": user.full_name if user else None,
         })
 
     return out
@@ -270,6 +305,33 @@ def get_driver(session, device_id: str, limit: int = 10) -> Dict[str, Any]:
     except Exception:
         cfg = {}
 
+    # Fetch linked user to get medical status
+    medical_status = None
+    emergency_contact = None
+    user = None
+    
+    # Try to fetch by user_id first
+    if dev.user_id:
+        uq = select(User).where(User.id == dev.user_id)
+        user = session.exec(uq).first()
+    
+    # If not found by user_id, try to fetch by email from device config
+    if not user and cfg.get("email"):
+        uq = select(User).where(User.email == cfg.get("email"))
+        user = session.exec(uq).first()
+    
+    if user:
+        # Parse medical_status from CSV string
+        if user.medical_status:
+            medical_status = [s.strip() for s in user.medical_status.split(',') if s.strip()]
+        
+        # Parse emergency_contact from JSON string
+        if user.emergency_contact:
+            try:
+                emergency_contact = json.loads(user.emergency_contact)
+            except Exception:
+                emergency_contact = user.emergency_contact
+
     iq = select(Incident).where(Incident.device_id == device_id).order_by(Incident.timestamp.desc())
     incs = session.exec(iq).all()
     alerts = []
@@ -398,6 +460,16 @@ def get_driver(session, device_id: str, limit: int = 10) -> Dict[str, Any]:
         "braking": (round(braking_sum / braking_count, 2) if braking_count else None),
         "cornering": (round(cornering_sum / cornering_count, 2) if cornering_count else None),
         "speedingEvents": speeding,
+        # Medical information
+        "medical_status": medical_status,
+        "emergency_contact": emergency_contact,
+        # User and car information
+        "full_name": user.full_name if user else None,
+        "car_make": user.car_make if user else None,
+        "car_model": user.car_model if user else None,
+        "car_year": user.car_year if user else None,
+        "license_plate": user.license_plate if user else None,
+        "car_color": user.car_color if user else None,
     }
 
 

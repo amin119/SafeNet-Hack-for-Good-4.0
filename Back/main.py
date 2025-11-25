@@ -72,6 +72,7 @@ async def lifespan(app: FastAPI):
                     'medical_severe_allergies': "BOOLEAN",
                     'medical_epilepsy': "BOOLEAN",
                     'medical_other': "TEXT",
+                    'medical_status': "TEXT",
                     'avatar_path': "TEXT",
                 }
                 for col, coltype in needed.items():

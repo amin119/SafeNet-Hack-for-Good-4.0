@@ -143,7 +143,19 @@ export default function Drivers() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
             <div className="lg:col-span-2">
               <Card title="Driver Profile">
-                <DriverProfile driver={selectedDetails ? { ...selectedDetails.profile, history: (selectedDetails.alerts || []).map(a => a.title) } : (selectedSummary || {})} />
+                <DriverProfile driver={selectedDetails ? { 
+                  ...selectedDetails.profile, 
+                  history: (selectedDetails.alerts || []).map(a => a.title),
+                  medical_status: selectedDetails.medical_status,
+                  emergency_contact: selectedDetails.emergency_contact,
+                  full_name: selectedDetails.full_name,
+                  name: selectedDetails.full_name,
+                  car_make: selectedDetails.car_make,
+                  car_model: selectedDetails.car_model,
+                  car_year: selectedDetails.car_year,
+                  license_plate: selectedDetails.license_plate,
+                  car_color: selectedDetails.car_color,
+                } : (selectedSummary || {})} />
               </Card>
             </div>
 
