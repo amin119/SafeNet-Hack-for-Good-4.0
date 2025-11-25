@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, API_BASE } from '../context/AuthContext';
 import '../styles.css';
 
 export default function Events() {
@@ -37,7 +37,7 @@ export default function Events() {
       params.append('limit', appliedFilters.limit);
       params.append('offset', appliedFilters.offset);
 
-      const response = await auth.fetchWithAuth(`http://localhost:8000/api/v1/dashboard/events?${params}`);
+      const response = await auth.fetchWithAuth(`${API_BASE}/api/v1/dashboard/events?${params}`);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));

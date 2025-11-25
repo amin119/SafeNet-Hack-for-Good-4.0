@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { API_BASE } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import SimpleTable from '../components/SimpleTable'
 import PageHeader from '../components/PageHeader'
@@ -17,7 +18,7 @@ export default function Reports() {
     const fetchOverview = async () => {
       setLoading(true)
       try {
-        const res = await fetch('http://localhost:8000/api/v1/reports/overview')
+        const res = await fetch(`${API_BASE}/api/v1/reports/overview`)
         if (!res.ok) throw new Error(`fetch reports overview failed: ${res.status}`)
         const data = await res.json()
         if (!mounted) return

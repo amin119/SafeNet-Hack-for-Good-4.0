@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { API_BASE } from '../context/AuthContext'
 import { useLocation } from 'react-router-dom'
 import StatsCard from '../components/StatsCard'
 import Card from '../components/Card'
@@ -30,7 +31,7 @@ export default function Drivers() {
     const fetchDrivers = async () => {
       setLoadingList(true)
       try {
-        const res = await fetch('http://localhost:8000/api/v1/drivers')
+        const res = await fetch(`${API_BASE}/api/v1/drivers`)
         if (!res.ok) throw new Error(`list drivers failed: ${res.status}`)
         const data = await res.json()
         setDrivers(data)
@@ -60,7 +61,7 @@ export default function Drivers() {
     const fetchDetails = async () => {
       setLoadingDetails(true)
       try {
-        const res = await fetch(`http://localhost:8000/api/v1/drivers/${selectedSummary.id}`)
+        const res = await fetch(`${API_BASE}/api/v1/drivers/${selectedSummary.id}`)
         if (!res.ok) throw new Error(`get driver failed: ${res.status}`)
         const data = await res.json()
         setSelectedDetails(data)

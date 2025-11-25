@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { API_BASE } from '../context/AuthContext'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
 import ReportCard from '../components/ReportCard'
@@ -52,7 +53,7 @@ export default function MonthlyReport() {
       if (!device) return
       setLoading(true)
       try {
-        const res = await fetch(`http://localhost:8000/api/v1/reports/monthly/${encodeURIComponent(device)}`)
+        const res = await fetch(`${API_BASE}/api/v1/reports/monthly/${encodeURIComponent(device)}`)
         if (!res.ok) throw new Error(`fetch monthly report failed: ${res.status}`)
         const json = await res.json()
         if (mounted) setData(json)
