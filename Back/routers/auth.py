@@ -17,9 +17,13 @@ def signup(payload: dict, session=Depends(get_session)):
     email = (payload.get("email") or "").strip().lower()
     password = payload.get("password")
     full_name = payload.get("full_name") or payload.get("name")
-    car_mark = payload.get("car_mark")
+    car_make = payload.get("car_make")
     car_model = payload.get("car_model")
+    car_year = payload.get("car_year")
     license_plate = payload.get("license_plate")
+    car_color = payload.get("car_color")
+    medical_status = payload.get("medical_status")  # CSV string or None
+    emergency_contact = payload.get("emergency_contact")  # JSON string or None
     share_anonymous_location = bool(payload.get("share_anonymous_location"))
     share_anonymous_crash = bool(payload.get("share_anonymous_crash"))
 
@@ -42,9 +46,13 @@ def signup(payload: dict, session=Depends(get_session)):
     u = User(
         email=email,
         full_name=full_name,
-        car_mark=car_mark,
+        car_make=car_make,
         car_model=car_model,
+        car_year=car_year,
         license_plate=license_plate,
+        car_color=car_color,
+        medical_status=medical_status,
+        emergency_contact=emergency_contact,
         share_anonymous_location=share_anonymous_location,
         share_anonymous_crash=share_anonymous_crash,
         hashed_password=hashed,
@@ -60,8 +68,8 @@ def signup(payload: dict, session=Depends(get_session)):
         # use a predictable device_id for user-created drivers
         device_id = f"user-{u.id}"
         vehicle = None
-        if car_mark or car_model or license_plate:
-            vehicle = " ".join([p for p in (car_mark, car_model) if p])
+        if car_make or car_model or license_plate:
+            vehicle = " ".join([p for p in (car_make, car_model) if p])
             if license_plate:
                 vehicle = f"{vehicle} ({license_plate})" if vehicle else f"{license_plate}"
 
@@ -70,7 +78,7 @@ def signup(payload: dict, session=Depends(get_session)):
             "email": u.email,
             "vehicle": vehicle or "",
         }
-        d = Device(device_id=device_id, config=json.dumps(cfg))
+        d = Device(device_id=device_id, user_id=u.id, config=json.dumps(cfg))
         session.add(d)
         session.commit()
     except Exception:
