@@ -109,6 +109,18 @@ def run_alters(conn):
             "ALTER TABLE `user` ADD COLUMN `car_year` INT NULL",
             "ALTER TABLE `user` ADD COLUMN `license_plate` VARCHAR(255) NULL",
             "ALTER TABLE `user` ADD COLUMN `car_color` VARCHAR(255) NULL",
+            # Medical / emergency fields referenced by the API
+            "ALTER TABLE `user` ADD COLUMN `medical_status` VARCHAR(255) NULL",
+            "ALTER TABLE `user` ADD COLUMN `emergency_contact` VARCHAR(255) NULL",
+            "ALTER TABLE `user` ADD COLUMN `share_anonymous_location` TINYINT(1) DEFAULT 0",
+            "ALTER TABLE `user` ADD COLUMN `share_anonymous_crash` TINYINT(1) DEFAULT 0",
+            "ALTER TABLE `user` ADD COLUMN `emergency_contact_name` VARCHAR(255) NULL",
+            "ALTER TABLE `user` ADD COLUMN `emergency_number` VARCHAR(50) NULL",
+            "ALTER TABLE `user` ADD COLUMN `birth_date` DATE NULL",
+            "ALTER TABLE `user` ADD COLUMN `medical_diabetes` TINYINT(1) DEFAULT 0",
+            "ALTER TABLE `user` ADD COLUMN `medical_severe_allergies` TINYINT(1) DEFAULT 0",
+            "ALTER TABLE `user` ADD COLUMN `medical_epilepsy` TINYINT(1) DEFAULT 0",
+            "ALTER TABLE `user` ADD COLUMN `medical_other` VARCHAR(512) NULL",
         ],
     }
 
