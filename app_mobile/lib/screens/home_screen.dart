@@ -8,6 +8,8 @@ import '../models/alert_item.dart';
 import 'package:provider/provider.dart';
 import '../services/localization.dart';
 import '../services/permissions_service.dart';
+import '../services/auth_service.dart';
+import '../services/background_camera_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/notification_service.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -22,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final svc = AlertService.instance;
+  final BackgroundCameraService _bgCam = BackgroundCameraService();
   // wave animation moved to reusable WaveRipple widget
   bool _startAnimating = false;
   WebSocket? _relaySocket;
@@ -230,14 +233,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               return;
                             }
 
+                            // permissions granted — ensure user is authenticated
+                            final auth = context.read<AuthService>();
+                            if (auth.accessToken == null) {
+                              // No token: stop animation and send user to login screen
+                              setState(() => _startAnimating = false);
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(context, 'please_login_to_continue'))));
+                              Navigator.of(context).pushNamed('/login');
+                              return;
+                            }
+
                             // permissions granted — toggle driving state (WaveRipple will continue because svc.isDriving is true)
                             svc.setDriving(!svc.isDriving);
                             // connect/disconnect to local relay websocket depending on new driving state
                             try {
                               if (svc.isDriving) {
                                 await _connectRelaySocket();
+                                // start camera in background (no UI navigation)
+                                print('[HOME] Starting background camera service');
+                                try {
+                                  await _bgCam.init(autoStart: true);
+                                } catch (e) {
+                                  print('[HOME] Failed to start background camera: $e');
+                                }
                               } else {
                                 await _disconnectRelaySocket();
+                                print('[HOME] Stopping background camera service');
+                                try {
+                                  await _bgCam.stop();
+                                } catch (e) {
+                                  print('[HOME] Failed to stop background camera: $e');
+                                }
                               }
                             } catch (e) {
                               print('[RELAY] Socket lifecycle error: $e');
@@ -345,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _connectRelaySocket() async {
     if (_relaySocket != null) return;
-    final uri = Uri.parse('ws://10.0.2.2:8888/stream');
+    final uri = Uri.parse('ws://127.0.0.1:8888/stream');
     _addRelayLog('Connecting to $uri');
     try {
       _relaySocket = await WebSocket.connect(uri.toString());
