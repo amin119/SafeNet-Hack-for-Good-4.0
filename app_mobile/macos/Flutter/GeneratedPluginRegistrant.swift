@@ -8,6 +8,7 @@ import Foundation
 import file_selector_macos
 import flutter_local_notifications
 import geolocator_apple
+import location
 import shared_preferences_foundation
 import url_launcher_macos
 

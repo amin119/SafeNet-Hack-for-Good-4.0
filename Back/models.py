@@ -25,6 +25,14 @@ class User(SQLModel, table=True):
     car_year: Optional[int] = None
     license_plate: Optional[str] = None
     car_color: Optional[str] = None
+    # Emergency contact and medical profile fields
+    emergency_contact_name: Optional[str] = None
+    emergency_number: Optional[str] = None
+    birth_date: Optional[datetime] = None
+    medical_diabetes: bool = False
+    medical_severe_allergies: bool = False
+    medical_epilepsy: bool = False
+    medical_other: Optional[str] = None
     
     # Medical information
     medical_status: Optional[str] = None  # CSV format: "diabetes,high tension,asthma"
@@ -59,6 +67,10 @@ class Device(SQLModel, table=True):
     device_type: Optional[str] = None  # e.g., "phone", "obd", "camera"
     name: Optional[str] = None
     added_at: Optional[datetime] = None
+    # Last known location for the device (kept updated by events)
+    last_latitude: Optional[float] = None
+    last_longitude: Optional[float] = None
+    last_seen_at: Optional[datetime] = None
 
 
 class Event(SQLModel, table=True):
