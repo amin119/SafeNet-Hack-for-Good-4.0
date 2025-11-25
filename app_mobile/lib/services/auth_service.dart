@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String apiBase = 'http://127.0.0.1:8000'; // Android emulator. Change for device/simulator.
+const String apiBase = 'http://34.155.156.190:8000'; // Android emulator. Change for device/simulator.
 
 class AuthService extends ChangeNotifier {
   bool isLoading = false;
