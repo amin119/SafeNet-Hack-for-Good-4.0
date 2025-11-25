@@ -43,7 +43,7 @@ def get_current_geohash(latitude, longitude, precision=GEOHASH_PRECISION) -> str
 def get_central_topic(latitude, longitude) -> str:
     """Calculates the central Geohash and formats it as the target MQTT topic."""
     geohash_code = get_current_geohash(latitude, longitude)
-    return f"{TOPIC_PREFIX}test"
+    return f"{TOPIC_PREFIX}9q8yyk"
 
 # --- MQTT Publisher Logic ---
 

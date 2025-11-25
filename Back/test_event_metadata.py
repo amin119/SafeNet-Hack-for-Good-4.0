@@ -34,7 +34,7 @@ def setup_test_data():
         session.add(user)
         
         # 2. Find or create Device linked to this user
-        device_id = "test_device_linked_001"
+        device_id = "test_device_linked_002"
         device = session.exec(select(Device).where(Device.device_id == device_id)).first()
         if not device:
             device = Device(
@@ -62,8 +62,8 @@ def test_event_metadata(user, device_id):
         "category": "driver",
         "sub_category": "drowsiness",
         "device_id": device_id,
-        "latitude": 34.0522,
-        "longitude": -118.2437,
+        "latitude": 36.837869,
+        "longitude": 10.192485,
         "timestamp": datetime.utcnow().isoformat() + "Z"
     }
     
